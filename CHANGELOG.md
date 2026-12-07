@@ -12,14 +12,12 @@
 - `getLevelSize(level)` and `getImageOffset(level, layer, faceSlice)`.
 - `levelIndex`, `dfd`, `supercompressionGlobalData` and `kvData` texture properties, read from the file.
 - Key/value methods `addKVPairString`, `addKVPairByte`, `deleteKVPair`, `findKeyValue` and `findKeyValueBytes`.
-- `ris-ktx2/formats` export for enums and format info, without the wasm.
 - `initializeAsync({ wasmUrl })` and `initializeAsync({ wasmBinary })` to load `libktx.wasm` from a URL you choose or from bytes you already have.
 - `ris-ktx2/libktx.wasm` export for the wasm file.
 
 ### Changed
-- `libktx.wasm` is a separate file (`dist/libktx.wasm`) instead of a 1.7 MB `data:` URL inside `dist/index.js` (which shrinks from about 2.4 MB to 67 KB). By default it is fetched from next to the module with `new URL("./libktx.wasm", import.meta.url)`.
-- The libktx glue is loaded as an ES module (`libktx.mjs`, generated from `libktx.js` by `scripts/make-libktx-module.mjs`) with `import()` instead of being evaluated with `new Function`.
-- A Content Security Policy no longer needs `data:` in `connect-src`; it needs the origin of `libktx.wasm` instead. `'unsafe-eval'` is still required because libktx's Embind layer uses `new Function`; removing it needs a libktx rebuilt with `-sDYNAMIC_EXECUTION=0`.
+- `libktx.wasm` is a separate file instead of being inlined, so `dist/index.js` shrinks from about 2.4 MB to 67 KB. By default it is loaded from next to the module, so make sure your bundler or server serves it.
+- A Content Security Policy no longer needs `data:` in `connect-src`; it needs the origin of `libktx.wasm` instead. `'unsafe-eval'` is still required.
 
 ## 0.3.0
 
