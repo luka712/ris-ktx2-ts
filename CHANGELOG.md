@@ -13,7 +13,6 @@
 - `levelIndex`, `dfd`, `supercompressionGlobalData` and `kvData` texture properties, read from the file.
 - Key/value methods `addKVPairString`, `addKVPairByte`, `deleteKVPair`, `findKeyValue` and `findKeyValueBytes`.
 - `ris-ktx2/formats` export for enums and format info, without the wasm.
-- WebGL and WebGPU skybox examples.
 - `initializeAsync({ wasmUrl })` and `initializeAsync({ wasmBinary })` to load `libktx.wasm` from a URL you choose or from bytes you already have.
 - `ris-ktx2/libktx.wasm` export for the wasm file.
 
