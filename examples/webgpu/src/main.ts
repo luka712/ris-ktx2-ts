@@ -11,7 +11,7 @@ import {
 } from "ris-ktx2";
 import {loadPixels, tint} from "./image";
 import {drawTexture, drawTextureArray, requestDevice} from "./gpu";
-import {kb, setText} from "./ui";
+import {kb, setText, setTexInfo} from "./ui";
 
 if (!navigator.gpu) {
     setText("#info", "WebGPU is not available in this browser. Try the WebGL example instead.");
@@ -50,24 +50,40 @@ const target = device.features.has("texture-compression-bc") ? {name: "BC7", for
     : {name: "RGBA32", format: KtxTranscodeFormat.RGBA32};
 const loaded = factory.createFromBuffer(ktx2Bytes);
 check(loaded.transcodeBasis(target.format, KtxTranscodeFlags.NONE), "transcodeBasis");
-drawTexture(device, "#basis", loaded.gpuUpload());
+const basisTexture = loaded.gpuUpload();
+drawTexture(device, "#basis", basisTexture);
 loaded.delete();
 setText("#basis-info", `UASTC KTX2: ${kb(ktx2Bytes.byteLength)}, transcoded to ${target.name}.`);
+setTexInfo("#basis-tex-info", {
+    type: `2D, ${pixels.width}x${pixels.height}`,
+    encode: `Basis UASTC, ${kb(ktx2Bytes.byteLength)}`,
+    transcode: target.name,
+    upload: `gpuUpload, 2d, ${basisTexture.format}`,
+});
 
 // 2. ASTC: encode directly (8x8 blocks here; 4x4 by default) and upload, no transcoding.
 const astc = createFromPixels();
 check(astc.compressAstc({
     blockDimension: KtxAstcBlockDimension.D8x8,
 }), "compressAstc");
-let astcInfo = `ASTC 8x8: ${kb(astc.dataSize)}`;
-if (!device.features.has("texture-compression-astc")) {
+const astcSize = astc.dataSize;
+const astcSupported = device.features.has("texture-compression-astc");
+let astcInfo = `ASTC 8x8: ${kb(astcSize)}`;
+if (!astcSupported) {
     // No ASTC on this GPU: decode back to RGBA8 to still show the result.
     check(astc.decodeAstc(), "decodeAstc");
     astcInfo += " (ASTC not supported on this GPU, shown decoded to RGBA).";
 }
-drawTexture(device, "#astc", astc.gpuUpload());
+const astcTexture = astc.gpuUpload();
+drawTexture(device, "#astc", astcTexture);
 astc.delete();
 setText("#astc-info", astcInfo);
+setTexInfo("#astc-tex-info", {
+    type: `2D, ${pixels.width}x${pixels.height}`,
+    encode: `ASTC 8x8, ${kb(astcSize)}`,
+    transcode: astcSupported ? "none" : "decoded to RGBA32",
+    upload: `gpuUpload, 2d, ${astcTexture.format}`,
+});
 
 // 3. 2D array: one tinted copy of the image per layer, kept as RGBA8 (no compression).
 const LAYER_TINTS = [[1, 1, 1], [1, 0.4, 0.4], [0.4, 1, 0.4], [0.4, 0.4, 1]];
@@ -80,8 +96,15 @@ const array = factory.create({
 });
 LAYER_TINTS.forEach((rgb, layer) => check(array.setImageFromMemory(0, layer, 0, tint(pixels.data, rgb)), "setImageFromMemory"));
 // gpuUpload creates a texture with one array layer per KTX layer.
-drawTextureArray(device, "#array", array.gpuUpload());
+const arrayTexture = array.gpuUpload();
+drawTextureArray(device, "#array", arrayTexture);
 setText("#array-info", `2D array: ${array.numLayers} layers, RGBA8 ${kb(array.dataSize)}.`);
+setTexInfo("#array-tex-info", {
+    type: `2D array, ${pixels.width}x${pixels.height}, ${array.numLayers} layers`,
+    encode: `RGBA8, ${kb(array.dataSize)}`,
+    transcode: "none",
+    upload: `gpuUpload, 2d-array, ${arrayTexture.format}`,
+});
 array.delete();
 
 setText("#info", `${pixels.width}x${pixels.height} RGBA: ${kb(pixels.data.byteLength)}.`);

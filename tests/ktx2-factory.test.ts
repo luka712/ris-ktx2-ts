@@ -11,7 +11,8 @@ import {Ktx2Factory, VkFormat} from "../src";
 const KTX2_IDENTIFIER = [0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A];
 
 function ktx2File(numLevels = 3): Uint8Array {
-    const bytes = new Uint8Array(80);
+    const count = Math.max(1, numLevels);
+    const bytes = new Uint8Array(80 + count * 24);
     bytes.set(KTX2_IDENTIFIER, 0);
     new DataView(bytes.buffer).setUint32(40, numLevels, true);
     return bytes;
@@ -43,7 +44,11 @@ function createMockKtxLib(options: {baseWidth?: number} = {}) {
     class MockCreateInfo {
         public numLevels?: number;
         public numLayers?: number;
+        public numFaces?: number;
+        public baseDepth?: number;
+        public numDimensions?: number;
         public isArray?: boolean;
+        public isCubemap?: boolean;
         public deleted = false;
 
         constructor() {
@@ -163,6 +168,25 @@ describe("Ktx2Factory", () => {
             });
         });
 
+        it("passes wasmUrl and wasmBinary to the module loader", async () => {
+            const lib = createMockKtxLib();
+            createKtxModuleAsync.mockResolvedValue(lib);
+            const wasmUrl = new URL("https://example.com/libktx.wasm");
+            const wasmBinary = new Uint8Array([0, 97, 115, 109]);
+
+            await new Ktx2Factory().initializeAsync({wasmUrl, wasmBinary});
+
+            expect(createKtxModuleAsync).toHaveBeenCalledWith({wasmUrl, wasmBinary});
+        });
+
+        it("loads from the default location when no wasm option is passed", async () => {
+            createKtxModuleAsync.mockResolvedValue(createMockKtxLib());
+
+            await new Ktx2Factory().initializeAsync();
+
+            expect(createKtxModuleAsync).toHaveBeenCalledWith({wasmUrl: undefined, wasmBinary: undefined});
+        });
+
         it("shares one load between concurrent calls and factories", async () => {
             let resolve!: (lib: unknown) => void;
             createKtxModuleAsync.mockReturnValue(new Promise(r => (resolve = r)));
@@ -269,8 +293,10 @@ describe("Ktx2Factory", () => {
 
             const texture = factory.create({baseWidth: 4, baseHeight: 4});
 
-            expect(lib.createInfos[0]).toMatchObject({numLayers: 1, isArray: false});
+            expect(lib.createInfos[0]).toMatchObject({numLayers: 1, numFaces: 1, baseDepth: 1, numDimensions: 2, isArray: false, isCubemap: false});
             expect(texture.numLayers).toBe(1);
+            expect(texture.numFaces).toBe(1);
+            expect(texture.isCubemap).toBe(false);
         });
 
         it("creates a 2D texture array when isArray is set", async () => {
@@ -282,6 +308,17 @@ describe("Ktx2Factory", () => {
             expect(texture.numLayers).toBe(4);
             expect(texture.isArray).toBe(true);
         });
+
+        it("creates a cubemap when isCubemap is set", async () => {
+            const {factory, lib} = await initializedFactory();
+
+            const texture = factory.create({baseWidth: 4, baseHeight: 4, numFaces: 6, isCubemap: true});
+
+            expect(lib.createInfos[0]).toMatchObject({numFaces: 6, isCubemap: true});
+            expect(texture.numFaces).toBe(6);
+            expect(texture.isCubemap).toBe(true);
+        });
+
 
         it("throws for an unsupported VkFormat and still frees the create info", async () => {
             const {factory, lib} = await initializedFactory();
