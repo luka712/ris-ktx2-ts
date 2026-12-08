@@ -11,7 +11,7 @@ import {
 } from "ris-ktx2";
 import {loadPixels, tint} from "./image";
 import {createGl, drawTexture, drawTextureArray, hasAstc, hasBc7} from "./gl";
-import {kb, setText} from "./ui";
+import {glTargetName, kb, setText, setTexInfo} from "./ui";
 
 // Most texture methods return a KtxErrorCode instead of throwing.
 function check(code: KtxErrorCode, what: string): void {
@@ -33,11 +33,11 @@ function createFromPixels(): IKtx2Texture {
     return texture;
 }
 
-// Creates a WebGL texture from the KTX texture with glUpload.
-function upload(texture: IKtx2Texture): WebGLTexture {
+// Uploads a KTX texture with glUpload and returns the texture and its GL target.
+function upload(texture: IKtx2Texture): {object: WebGLTexture; target: number} {
     const result = texture.glUpload();
     if (result.error || !result.object) throw new Error(`glUpload failed: 0x${(result.error ?? 0).toString(16)}`);
-    return result.object;
+    return {object: result.object, target: result.target};
 }
 
 // 1. Basis: encode, save to KTX2 bytes, load them back, transcode for this GPU, upload.
@@ -53,25 +53,41 @@ const target = hasBc7(basisGl) ? {name: "BC7", format: KtxTranscodeFormat.BC7_RG
     : {name: "RGBA32", format: KtxTranscodeFormat.RGBA32};
 const loaded = factory.createFromBuffer(ktx2Bytes);
 check(loaded.transcodeBasis(target.format, KtxTranscodeFlags.NONE), "transcodeBasis");
-drawTexture(basisGl, upload(loaded));
+const basisUpload = upload(loaded);
+drawTexture(basisGl, basisUpload.object);
 loaded.delete();
 setText("#basis-info", `UASTC KTX2: ${kb(ktx2Bytes.byteLength)}, transcoded to ${target.name}.`);
+setTexInfo("#basis-tex-info", {
+    type: `2D, ${pixels.width}x${pixels.height}`,
+    encode: `Basis UASTC, ${kb(ktx2Bytes.byteLength)}`,
+    transcode: target.name,
+    upload: `glUpload, ${glTargetName(basisUpload.target)}`,
+});
 
 // 2. ASTC: encode directly (8x8 blocks here; 4x4 by default) and upload, no transcoding.
 const astc = createFromPixels();
 check(astc.compressAstc({
     blockDimension: KtxAstcBlockDimension.D8x8,
 }), "compressAstc");
-let astcInfo = `ASTC 8x8: ${kb(astc.dataSize)}`;
+const astcSize = astc.dataSize;
+let astcInfo = `ASTC 8x8: ${kb(astcSize)}`;
 await factory.initializeAsync({preinitializedWebGLContext: astcGl});
-if (!hasAstc(astcGl)) {
+const astcSupported = hasAstc(astcGl);
+if (!astcSupported) {
     // No ASTC on this GPU: decode back to RGBA8 to still show the result.
     check(astc.decodeAstc(), "decodeAstc");
     astcInfo += " (ASTC not supported on this GPU, shown decoded to RGBA).";
 }
-drawTexture(astcGl, upload(astc));
+const astcUpload = upload(astc);
+drawTexture(astcGl, astcUpload.object);
 astc.delete();
 setText("#astc-info", astcInfo);
+setTexInfo("#astc-tex-info", {
+    type: `2D, ${pixels.width}x${pixels.height}`,
+    encode: `ASTC 8x8, ${kb(astcSize)}`,
+    transcode: astcSupported ? "none" : "decoded to RGBA32",
+    upload: `glUpload, ${glTargetName(astcUpload.target)}`,
+});
 
 // 3. 2D array: one tinted copy of the image per layer, kept as RGBA8 (no compression).
 const LAYER_TINTS = [[1, 1, 1], [1, 0.4, 0.4], [0.4, 1, 0.4], [0.4, 0.4, 1]];
@@ -91,6 +107,12 @@ const arrayResult = array.glUpload();
 if (arrayResult.error || !arrayResult.object) throw new Error(`glUpload failed: 0x${(arrayResult.error ?? 0).toString(16)}`);
 drawTextureArray(arrayGl, arrayResult.target, arrayResult.object, array.numLayers);
 setText("#array-info", `2D array: ${array.numLayers} layers, RGBA8 ${kb(array.dataSize)}.`);
+setTexInfo("#array-tex-info", {
+    type: `2D array, ${pixels.width}x${pixels.height}, ${array.numLayers} layers`,
+    encode: `RGBA8, ${kb(array.dataSize)}`,
+    transcode: "none",
+    upload: `glUpload, ${glTargetName(arrayResult.target)}`,
+});
 array.delete();
 
 setText("#info", `${pixels.width}x${pixels.height} RGBA: ${kb(pixels.data.byteLength)}.`);

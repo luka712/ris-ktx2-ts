@@ -1,17 +1,18 @@
-import {type IKtxBasisParams} from "./IKtxBasisParams";
-import {KtxTranscodeFlags} from "./KtxTranscodeFlags";
-import {KtxTranscodeFormat} from "./KtxTranscodeFormat";
-import {VkFormat} from "./VkFormat";
-import type {TextureFormatInfo} from "./TextureFormatInfo";
-import type {KtxErrorCode} from "./KtxErrorCode";
-import type {IKtxAstcParams} from "./IKtxAstcParams";
-import type {KtxAstcBlockDimension} from "./KtxAstcBlockDimension";
-import type {KtxAstcQualityLevel} from "./KtxAstcQualityLevel";
-import type {IKtx2Factory} from "./IKtx2Factory";
-import type {IKtxUploadResult} from "./IKtxUploadResult";
-import type {KtxSupercompressionScheme} from "./KtxSupercompressionScheme";
-import type {KtxDFTransfer} from "./KtxDFTransfer";
-import type {GPUUploadParams} from "./GPUUploadParams";
+import { type IKtxBasisParams } from "./IKtxBasisParams";
+import { KtxTranscodeFlags } from "./KtxTranscodeFlags";
+import { KtxTranscodeFormat } from "./KtxTranscodeFormat";
+import { VkFormat } from "./VkFormat";
+import type { TextureFormatInfo } from "./TextureFormatInfo";
+import type { KtxErrorCode } from "./KtxErrorCode";
+import type { IKtxAstcParams } from "./IKtxAstcParams";
+import type { KtxAstcBlockDimension } from "./KtxAstcBlockDimension";
+import type { KtxAstcQualityLevel } from "./KtxAstcQualityLevel";
+import type { IKtx2Factory } from "./IKtx2Factory";
+import type { IKtxUploadResult } from "./IKtxUploadResult";
+import type { KtxSupercompressionScheme } from "./KtxSupercompressionScheme";
+import type { KtxDFTransfer } from "./KtxDFTransfer";
+import type { GPUUploadParams } from "./GPUUploadParams";
+import type { IKtxLevelIndex } from "./KtxLevelIndex";
 
 /**
  * A KTX2 texture backed by a native libktx texture.
@@ -52,10 +53,31 @@ export interface IKtx2Texture {
     readonly filePath?: string;
 
     /** Width of the base mip level, in pixels. */
-    readonly width: number;
+    readonly baseWidth: number;
 
     /** Height of the base mip level, in pixels. */
-    readonly height: number;
+    readonly baseHeight: number;
+
+    /**
+     * Depth of the base mip level, in pixels.
+     *
+     * For loaded textures this is the KTX2 header `pixelDepth`, where `0`
+     * means the texture is not 3D. Textures from
+     * {@link IKtx2Factory.create} report `0` as well, because this factory
+     * creates 2D textures, 2D arrays, and cubemaps.
+     */
+    readonly baseDepth: number;
+
+    /**
+     * Size in bytes of the data type used for endianness conversion
+     * (the KTX2 header `typeSize`).
+     *
+     * `1` for 8-bit formats and for block-compressed formats. For loaded
+     * textures this is the raw header value. Textures from
+     * {@link IKtx2Factory.create} report `1`, the type size of the supported
+     * RGBA8 formats.
+     */
+    readonly typeSize: number;
 
     /**
      * Total size of the image data for all levels, layers, and faces, in bytes.
@@ -64,6 +86,58 @@ export interface IKtx2Texture {
      * transcoding, and deflate.
      */
     readonly dataSize: number;
+
+    /**
+     * Key-value metadata stored in the KTX2 file.
+     *
+     * For textures loaded from a KTX2 file this is the key/value data
+     * block, read at load time. Keys and values are decoded as UTF-8, and a
+     * trailing NUL is stripped from each string value. The result does not
+     * update after {@link IKtx2Texture.addKVPairString},
+     * {@link IKtx2Texture.addKVPairByte}, or
+     * {@link IKtx2Texture.deleteKVPair}. Textures from
+     * {@link IKtx2Factory.create} report an empty object until they are
+     * written and loaded from a buffer.
+     */
+    readonly kvData: {[id:string]: string};
+
+    /**
+     * The raw data format descriptor as 32-bit words, like libktx
+     * `ktxTexture2.pDfd`. Word 0 is `dfdTotalSize`, the DFD size in bytes,
+     * followed by the descriptor blocks.
+     *
+     * A copy read from the file at load time. Unlike libktx, it does not
+     * change after {@link IKtx2Texture.compressBasis},
+     * {@link IKtx2Texture.transcodeBasis}, or the other compress calls.
+     * Empty for textures from {@link IKtx2Factory.create}.
+     */
+    readonly dfd: Uint32Array;
+
+
+    /**
+     * The level index from the file header, one entry per mip level with
+     * level 0 first (libktx `ktxTexture2._private->_levelIndex`). A file with
+     * `levelCount` 0 has one entry.
+     *
+     * Offsets are from the start of the file, as stored. libktx rebases them
+     * to its in-memory image data; {@link IKtx2Texture.getImageOffset} gives
+     * offsets on that basis.
+     *
+     * Read at load time and not updated after transcoding, compression, or
+     * deflate. Empty for textures from {@link IKtx2Factory.create}.
+     */
+    readonly levelIndex: readonly IKtxLevelIndex[];
+
+    /**
+     * The supercompression global data, such as the BasisLZ codebooks of an
+     * ETC1S texture (libktx `ktxTexture2._private->_supercompressionGlobalData`).
+     *
+     * A copy read from the file at load time; empty when the file has none.
+     * It does not change after {@link IKtx2Texture.compressBasis},
+     * {@link IKtx2Texture.transcodeBasis}, or deflate. Empty for textures
+     * from {@link IKtx2Factory.create}.
+     */
+    readonly supercompressionGlobalData: Uint8Array;
 
     /**
      * Whether the image data is Basis Universal (ETC1S or UASTC) and must be
@@ -77,13 +151,7 @@ export interface IKtx2Texture {
     /** Number of mip levels stored in the texture.  */
     readonly numLevels: number;
 
-    /**
-     * Number of array layers in the texture.
-     *
-     * For loaded textures this is the KTX2 header `layerCount`, where `0`
-     * means the texture is not an array. Textures from
-     * {@link IKtx2Factory.create} report `1`.
-     */
+    /** Number of array layers in the texture. */
     readonly numLayers: number;
 
     /**
@@ -94,6 +162,18 @@ export interface IKtx2Texture {
      * {@link IKtxTextureCreateInfo.isArray}.
      */
     readonly isArray: boolean;
+
+    /**
+     * Whether the texture is a cubemap.
+     *
+     * For loaded textures this is `true` when the KTX2 header `faceCount` is
+     * `6`. Textures from {@link IKtx2Factory.create} take it from
+     * {@link IKtxTextureCreateInfo.isCubemap}.
+     */
+    readonly isCubemap: boolean;
+
+    /** Number of faces in the texture. */
+    readonly numFaces: number;
 
     /**
      * Vulkan format of the current image data.
@@ -198,7 +278,7 @@ export interface IKtx2Texture {
      * ```
      */
     compressBasis(basisParams: IKtxBasisParams): KtxErrorCode;
-    
+
     /**
      * Encodes the image data as ASTC.
      *
@@ -262,6 +342,59 @@ export interface IKtx2Texture {
     getImage(level?: number, layer?: number, faceSlice?: number): Uint8Array;
 
     /**
+     * Returns the size in bytes of all the images in the specified mip level.
+     *
+     * For arrays, this is the size of all layers in the level, for cubemaps,
+     * the size of all faces in the level, and for 3D textures, the size of
+     * all depth slices in the level.
+     *
+     * For textures loaded from a KTX2 file this is the level index
+     * `uncompressedByteLength`, the length of the image data after
+     * supercompression decode. The index `byteLength` is the stored size,
+     * which may be smaller when the file uses a supercompression scheme
+     * such as Zstd.
+     *
+     * The value is read from the file's level index at load time. It does
+     * not update after {@link IKtx2Texture.transcodeBasis},
+     * {@link IKtx2Texture.compressBasis}, or deflate. Textures from
+     * {@link IKtx2Factory.create} have no level index until they are
+     * written and loaded from a buffer.
+     *
+     * @param level - Mip level. `0` is the base level.
+     * @returns The size of every image in the level, in bytes.
+     */
+    getLevelSize(level: number): number;
+
+    /**
+     * Offset of one image within the texture's image data, in bytes, as
+     * `ktxTexture2_GetImageOffset` computes it.
+     *
+     * Image data starts with the smallest mip level, so the offset is
+     * relative to {@link IKtx2Texture.levelIndex} entry `numLevels - 1`, not
+     * to the start of the file. Within a level, images are ordered by layer,
+     * then face or depth slice.
+     *
+     * Computed from the load-time level index, so it describes the file's
+     * layout and is not updated after transcoding or compression. There is no
+     * range check.
+     *
+     * @param level - Mip level, `0` for the base level.
+     * @param layer - Array layer.
+     * @param faceSlice - Cubemap face, or depth slice of a 3D texture.
+     * @returns The offset in bytes.
+     * @throws {Error} When the file is supercompressed (BasisLZ, zstd, or
+     * zlib), where libktx returns `KTX_INVALID_OPERATION`.
+     * @throws {TypeError} For textures from {@link IKtx2Factory.create},
+     * which have no level index.
+     *
+     * @example
+     * ```ts
+     * const offset = texture.getImageOffset(0, 0, 2);
+     * ```
+     */
+    getImageOffset(level: number, layer: number, faceSlice: number): number;
+
+    /**
      * Returns the block layout of a Vulkan format.
      *
      * Uses {@link TextureFormatInfo.fromVkFormat}, so it supports the same
@@ -277,7 +410,7 @@ export interface IKtx2Texture {
      * @example
      * ```ts
      * const info = texture.getTextureFormatInfo(texture.vkFormat);
-     * const bytesPerRow = info.getAlignedBytesPerRow(texture.width);
+     * const bytesPerRow = info.getAlignedBytesPerRow(texture.baseWidth);
      * ```
      */
     getTextureFormatInfo(format: VkFormat): TextureFormatInfo;
@@ -309,7 +442,7 @@ export interface IKtx2Texture {
      *
      * @example
      * ```ts
-     * const pixels = new Uint8Array(texture.width * texture.height * 4);
+     * const pixels = new Uint8Array(texture.baseWidth * texture.baseHeight * 4);
      * texture.setImageFromMemory(0, 0, 0, pixels);
      * ```
      */
@@ -376,7 +509,7 @@ export interface IKtx2Texture {
     glUpload(): IKtxUploadResult;
 
     /**
-     * Creates a 2D WebGPU texture with every mip level of this texture, on
+     * Creates a 2D, 2D array, or cubemap WebGPU texture with every mip level of this texture, on
      * the device passed to {@link IKtx2Factory.initializeAsync} as
      * `preinitializedGPUDevice`.
      *
@@ -402,6 +535,100 @@ export interface IKtx2Texture {
      * ```
      */
     gpuUpload(params?: GPUUploadParams): GPUTexture;
+
+    /**
+     * Adds a string key-value pair to the texture's KTX2 metadata.
+     *
+     * Metadata is written with {@link IKtx2Texture.writeToMemory}. Keys that
+     * begin with `KTX` or `ktx` are reserved by the KTX2 specification; use
+     * them only for defined keys such as `KTXorientation` or `KTXwriter`.
+     * KTX2 requires unique keys: call {@link IKtx2Texture.deleteKVPair} before
+     * adding again if the key may already exist.
+     *
+     * @param key - UTF-8 metadata key. Must not be empty.
+     * @param value - UTF-8 string value stored for `key`.
+     * @returns {@link KtxErrorCode.SUCCESS}, or the libktx error. libktx
+     * returns {@link KtxErrorCode.INVALID_VALUE} when `key` is empty.
+     *
+     * @example
+     * ```ts
+     * texture.addKVPairString("KTXwriter", "ris-ktx2-ts");
+     * texture.addKVPairString("KTXorientation", "rd");
+     * ```
+     */
+    addKVPairString(key: string, value: string): KtxErrorCode;
+
+    /**
+     * Adds a binary key-value pair to the texture's KTX2 metadata.
+     *
+     * Same rules as {@link IKtx2Texture.addKVPairString}: metadata is written
+     * with {@link IKtx2Texture.writeToMemory}, keys must be unique, and keys
+     * beginning with `KTX` or `ktx` are reserved by the specification.
+     * Use this when the value is not a UTF-8 string.
+     *
+     * @param key - UTF-8 metadata key. Must not be empty.
+     * @param value - Raw value bytes stored for `key`.
+     * @returns {@link KtxErrorCode.SUCCESS}, or the libktx error. libktx
+     * returns {@link KtxErrorCode.INVALID_VALUE} when `key` is empty.
+     *
+     * @example
+     * ```ts
+     * const bytes = new Uint8Array([1, 2, 3, 4]);
+     * texture.addKVPairByte("MyApp.customData", bytes);
+     * ```
+     */
+    addKVPairByte(key: string, value: ArrayBufferView): KtxErrorCode;
+
+    /**
+     * Removes a key-value pair from the texture's KTX2 metadata.
+     *
+     * Has no effect when `key` is not present. After removal the pair is no
+     * longer included in {@link IKtx2Texture.writeToMemory}.
+     *
+     * @param key - Metadata key to remove.
+     */
+    deleteKVPair(key: string): void;
+
+    /**
+     * Returns the string value of a key-value pair in the texture's KTX2 metadata.
+     *
+     * Suitable for values written with {@link IKtx2Texture.addKVPairString}
+     * or string metadata already present in a loaded file. Binary values
+     * written with {@link IKtx2Texture.addKVPairByte} are not returned as
+     * meaningful strings.
+     *
+     * @param key - Metadata key to look up.
+     * @returns The string value, or `undefined` when `key` is not found.
+     *
+     * @example
+     * ```ts
+     * const writer = texture.findKeyValue("KTXwriter");
+     * ```
+     */
+    findKeyValue(key: string): string | undefined;
+
+    /**
+     * Finds a key/value entry and returns its value as raw bytes, like
+     * `ktxHashList_FindValue`.
+     *
+     * Use this for binary values or to keep the trailing NUL of a string
+     * value. {@link IKtx2Texture.kvData} decodes every value as a string.
+     *
+     * The lookup is live, so it sees {@link IKtx2Texture.addKVPairString},
+     * {@link IKtx2Texture.addKVPairByte}, and {@link IKtx2Texture.deleteKVPair}.
+     * The result is a copy and stays valid after the texture is deleted.
+     * libktx prints `ERROR: failed to findKeyValue` to the console when the key
+     * is missing.
+     *
+     * @param key - The key to find.
+     * @returns The value bytes, or `undefined` when the key is missing.
+     *
+     * @example
+     * ```ts
+     * const orientation = texture.findKeyValueBytes("KTXorientation");
+     * ```
+     */
+    findKeyValueBytes(key: string): Uint8Array | undefined;
 
     /**
      * Releases the native texture.

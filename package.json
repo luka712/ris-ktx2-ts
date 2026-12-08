@@ -1,6 +1,6 @@
 {
   "name": "ris-ktx2",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Browser TypeScript library for loading, creating, and transcoding KTX2 textures, including the interfaces, enumerations, and texture-format helpers.",
   "type": "module",
   "author": "Luka Erkapic <erkapic.luka.dev@gmail.com>",
@@ -32,13 +32,22 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
-    }
+    },
+    "./formats": {
+      "types": "./dist/formats.d.ts",
+      "import": "./dist/formats.js",
+      "default": "./dist/formats.js"
+    },
+    "./libktx.wasm": "./dist/libktx.wasm"
   },
   "files": [
     "dist",
     "src",
     "libktx.js",
+    "libktx.mjs",
+    "libktx.d.mts",
     "libktx.wasm",
+    "scripts/make-libktx-module.mjs",
     "LICENSE",
     "LICENSES",
     "THIRD_PARTY_NOTICES.md",
@@ -49,14 +58,19 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc && vite build",
+    "build:glue": "node scripts/make-libktx-module.mjs",
+    "build": "npm run build:glue && tsc && vite build",
     "clean": "rm -rf dist",
-    "test": "vitest run",
+    "test": "node scripts/make-libktx-module.mjs --check && vitest run",
     "docs": "typedoc --options typedoc.json",
     "example:webgl": "vite --config examples/webgl/vite.config.ts",
     "example:webgpu": "vite --config examples/webgpu/vite.config.ts",
     "example:webgl:build": "tsc --noEmit -p examples/webgl/tsconfig.json && vite build --config examples/webgl/vite.config.ts",
     "example:webgpu:build": "tsc --noEmit -p examples/webgpu/tsconfig.json && vite build --config examples/webgpu/vite.config.ts",
+    "example:webgl-skybox": "vite --config examples/webgl-skybox/vite.config.ts",
+    "example:webgl-skybox:build": "tsc --noEmit -p examples/webgl-skybox/tsconfig.json && vite build --config examples/webgl-skybox/vite.config.ts",
+    "example:webgpu-skybox": "vite --config examples/webgpu-skybox/vite.config.ts",
+    "example:webgpu-skybox:build": "tsc --noEmit -p examples/webgpu-skybox/tsconfig.json && vite build --config examples/webgpu-skybox/vite.config.ts",
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {

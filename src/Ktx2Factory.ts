@@ -32,6 +32,31 @@ export interface IKtx2FactoryInitializeParams {
      * `texture-compression-etc2`, or `texture-compression-astc`.
      */
     preinitializedGPUDevice?: GPUDevice | null;
+
+    /**
+     * URL of `libktx.wasm`, the WebAssembly binary of libktx.
+     *
+     * Defaults to the `libktx.wasm` file next to this package's module, which a
+     * bundler such as Vite emits as an asset. Set it when your bundler does not
+     * handle `new URL("...", import.meta.url)` (for example esbuild with an IIFE
+     * output), or to serve the file from a CDN or a webview resource URI.
+     * A relative URL resolves against the page, like `fetch`. The package also
+     * exports the file as `ris-ktx2/libktx.wasm`.
+     *
+     * Only used by the call that loads the module: the module is loaded once
+     * per JavaScript realm, so later calls ignore it. Ignored when
+     * {@link IKtx2FactoryInitializeParams.wasmBinary} is set.
+     */
+    wasmUrl?: string | URL;
+
+    /**
+     * The bytes of `libktx.wasm`, when you have already read them, for example
+     * in a worker or a host that cannot serve the file. Skips the fetch.
+     *
+     * Only used by the call that loads the module, like
+     * {@link IKtx2FactoryInitializeParams.wasmUrl}.
+     */
+    wasmBinary?: ArrayBuffer | Uint8Array;
 }
 
 /**
@@ -71,7 +96,7 @@ export class Ktx2Factory implements IKtx2Factory {
     /** @inheritDoc */
     public async initializeAsync(params?: IKtx2FactoryInitializeParams): Promise<void> {
         if (!Ktx2Factory._ktxLib && !Ktx2Factory._ktxLibPromise) {
-            Ktx2Factory._ktxLibPromise = createKtxModuleAsync().then(
+            Ktx2Factory._ktxLibPromise = createKtxModuleAsync({wasmUrl: params?.wasmUrl, wasmBinary: params?.wasmBinary}).then(
                 (ktxLib) => {
                     Ktx2Factory._ktxLib = ktxLib;
                 },
@@ -134,8 +159,9 @@ export class Ktx2Factory implements IKtx2Factory {
             ktxCreateInfo.numDimensions = 2;
             ktxCreateInfo.numLevels = createInfo.numLevels ?? 1;
             ktxCreateInfo.numLayers = createInfo.numLayers ?? 1;
-            ktxCreateInfo.numFaces = 1;
+            ktxCreateInfo.numFaces = createInfo.numFaces ?? 1;
             ktxCreateInfo.isArray = createInfo.isArray ?? false;
+            ktxCreateInfo.isCubemap = createInfo.isCubemap ?? false;
             ktxCreateInfo.generateMipmaps = false;
 
             const ktxStorage = Mapper.mapStorage(ktxLib, storage ?? KtxCreateStorage.ALLOC_STORAGE);
