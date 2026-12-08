@@ -24,6 +24,11 @@ export interface IKtx2Factory {
      * load fails, the promise rejects and the next call tries again. The main
      * thread and each worker load their own copy.
      *
+     * The WebAssembly binary is fetched from the `libktx.wasm` file shipped next
+     * to this package's module. Pass {@link IKtx2FactoryInitializeParams.wasmUrl}
+     * or {@link IKtx2FactoryInitializeParams.wasmBinary} to load it from
+     * somewhere else.
+     *
      * @param params - Optional settings. Pass
      * {@link IKtx2FactoryInitializeParams.preinitializedWebGLContext} to make
      * that context current for {@link IKtx2Texture.glUpload}. It is applied
@@ -48,20 +53,21 @@ export interface IKtx2Factory {
      * @example
      * ```ts
      * const texture = await factory.loadAsync("/textures/example.ktx2");
-     * console.log(texture.width, texture.height, texture.numLevels);
+     * console.log(texture.baseWidth, texture.baseHeight, texture.numLevels);
      * texture.delete();
      * ```
      */
     loadAsync(blob: string | File): Promise<IKtx2Texture>;
 
     /**
-     * Creates an empty 2D texture.
+     * Creates an empty 2D texture, 2D texture array, or cubemap.
      *
-     * The texture has one array layer, one face, a depth of 1, and
+     * The texture has {@link IKtxTextureCreateInfo.numLayers} array layers,
+     * {@link IKtxTextureCreateInfo.numFaces} faces, and
      * {@link IKtxTextureCreateInfo.numLevels} mip levels. Mipmaps are not
-     * generated, so fill each level with {@link IKtx2Texture.setImageFromMemory}.
+     * generated, so fill each image with {@link IKtx2Texture.setImageFromMemory}.
      *
-     * @param createInfo - Width, height, format, and mip level count.
+     * @param createInfo - Width, height, format, and optional layer, face, and mip counts.
      * Only {@link VkFormat.R8G8B8A8_UNORM} and {@link VkFormat.R8G8B8A8_SRGB}
      * are supported.
      * @param storage - Whether to allocate image storage. Defaults to

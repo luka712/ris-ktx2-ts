@@ -1,7 +1,7 @@
 import type {VkFormat} from "./VkFormat";
 
 /**
- * Parameters for {@link IKtx2Factory.create}, which creates an empty 2D texture or 2D texture array.
+ * Parameters for {@link IKtx2Factory.create}, which creates an empty 2D texture, 2D texture array, or cubemap.
  */
 export interface IKtxTextureCreateInfo {
 
@@ -40,9 +40,24 @@ export interface IKtxTextureCreateInfo {
     numLayers?: number;
 
     /**
+     * Number of faces. Use 6 for a cubemap. Fill each face with
+     * {@link IKtx2Texture.setImageFromMemory}.
+     *
+     * @defaultValue 1
+     */
+    numFaces?: number;
+
+    /**
      * Whether the texture is a 2D texture array.
      *
      * @defaultValue false
      */
     isArray?: boolean;
+
+    /**
+     * Whether the texture is a cubemap. Set with {@link IKtxTextureCreateInfo.numFaces} `6`.
+     *
+     * @defaultValue false
+     */
+    isCubemap?: boolean;
 }

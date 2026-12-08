@@ -1,4 +1,4 @@
-import {VkFormat} from "./VkFormat";
+import { VkFormat } from "./VkFormat";
 
 /**
  * Describes how a texture format is laid out in memory, in blocks.
@@ -293,7 +293,7 @@ export class TextureFormatInfo {
         return new TextureFormatInfo(12, 12, 1, 16);
     }
 
-// 3D ASTC formats
+    // 3D ASTC formats
 
     /**
      * ASTC 3×3×3 RGBA layout: 3×3×3 blocks, 16 bytes per block.
@@ -491,33 +491,108 @@ export class TextureFormatInfo {
             case VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK:
             case VkFormat.ETC2_R8G8B8A8_SRGB_BLOCK:
                 return this.etc2rgba();
-            default: {
-                const astc = astcLayout(vkFormat);
-                if (astc) {
-                    return astc();
-                }
+
+            // ASTC 2D formats
+            case VkFormat.ASTC_4X4_UNORM_BLOCK:
+            case VkFormat.ASTC_4X4_SRGB_BLOCK:
+            case VkFormat.ASTC_4X4_SFLOAT_BLOCK:
+                return this.astc4x4rgba();
+            case VkFormat.ASTC_5X4_UNORM_BLOCK:
+            case VkFormat.ASTC_5X4_SRGB_BLOCK:
+            case VkFormat.ASTC_5X4_SFLOAT_BLOCK:
+                return this.astc5x4rgba();
+            case VkFormat.ASTC_5X5_UNORM_BLOCK:
+            case VkFormat.ASTC_5X5_SRGB_BLOCK:
+            case VkFormat.ASTC_5X5_SFLOAT_BLOCK:
+                return this.astc5x5rgba();
+            case VkFormat.ASTC_6X5_UNORM_BLOCK:
+            case VkFormat.ASTC_6X5_SRGB_BLOCK:
+            case VkFormat.ASTC_6X5_SFLOAT_BLOCK:
+                return this.astc6x5rgba();
+            case VkFormat.ASTC_6X6_UNORM_BLOCK:
+            case VkFormat.ASTC_6X6_SRGB_BLOCK:
+            case VkFormat.ASTC_6X6_SFLOAT_BLOCK:
+                return this.astc6x6rgba();
+            case VkFormat.ASTC_8X5_UNORM_BLOCK:
+            case VkFormat.ASTC_8X5_SRGB_BLOCK:
+            case VkFormat.ASTC_8X5_SFLOAT_BLOCK:
+                return this.astc8x5rgba();
+            case VkFormat.ASTC_8X6_UNORM_BLOCK:
+            case VkFormat.ASTC_8X6_SRGB_BLOCK:
+            case VkFormat.ASTC_8X6_SFLOAT_BLOCK:
+                return this.astc8x6rgba();
+            case VkFormat.ASTC_10X5_UNORM_BLOCK:
+            case VkFormat.ASTC_10X5_SRGB_BLOCK:
+            case VkFormat.ASTC_10X5_SFLOAT_BLOCK:
+                return this.astc10x5rgba();
+            case VkFormat.ASTC_10X6_UNORM_BLOCK:
+            case VkFormat.ASTC_10X6_SRGB_BLOCK:
+            case VkFormat.ASTC_10X6_SFLOAT_BLOCK:
+                return this.astc10x6rgba();
+            case VkFormat.ASTC_8X8_UNORM_BLOCK:
+            case VkFormat.ASTC_8X8_SRGB_BLOCK:
+            case VkFormat.ASTC_8X8_SFLOAT_BLOCK:
+                return this.astc8x8rgba();
+            case VkFormat.ASTC_10X8_UNORM_BLOCK:
+            case VkFormat.ASTC_10X8_SRGB_BLOCK:
+            case VkFormat.ASTC_10X8_SFLOAT_BLOCK:
+                return this.astc10x8rgba();
+            case VkFormat.ASTC_10X10_UNORM_BLOCK:
+            case VkFormat.ASTC_10X10_SRGB_BLOCK:
+            case VkFormat.ASTC_10X10_SFLOAT_BLOCK:
+                return this.astc10x10rgba();
+            case VkFormat.ASTC_12X10_UNORM_BLOCK:
+            case VkFormat.ASTC_12X10_SRGB_BLOCK:
+            case VkFormat.ASTC_12X10_SFLOAT_BLOCK:
+                return this.astc12x10rgba();
+            case VkFormat.ASTC_12X12_UNORM_BLOCK:
+            case VkFormat.ASTC_12X12_SRGB_BLOCK:
+            case VkFormat.ASTC_12X12_SFLOAT_BLOCK:
+                return this.astc12x12rgba();
+
+            // ASTC 3D formats
+            case VkFormat.VK_FORMAT_ASTC_3x3x3_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_3x3x3_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_3x3x3_SFLOAT_BLOCK_EXT:
+                return this.astc3x3x3rgba();
+            case VkFormat.VK_FORMAT_ASTC_4x3x3_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_4x3x3_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_4x3x3_SFLOAT_BLOCK_EXT:
+                return this.astc4x3x3rgba();
+            case VkFormat.VK_FORMAT_ASTC_4x4x3_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_4x4x3_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_4x4x3_SFLOAT_BLOCK_EXT:
+                return this.astc4x4x3rgba();
+            case VkFormat.VK_FORMAT_ASTC_4x4x4_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_4x4x4_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_4x4x4_SFLOAT_BLOCK_EXT:
+                return this.astc4x4x4rgba();
+            case VkFormat.VK_FORMAT_ASTC_5x4x4_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_5x4x4_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_5x4x4_SFLOAT_BLOCK_EXT:
+                return this.astc5x4x4rgba();
+            case VkFormat.VK_FORMAT_ASTC_5x5x4_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_5x5x4_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_5x5x4_SFLOAT_BLOCK_EXT:
+                return this.astc5x5x4rgba();
+            case VkFormat.VK_FORMAT_ASTC_5x5x5_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_5x5x5_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_5x5x5_SFLOAT_BLOCK_EXT:
+                return this.astc5x5x5rgba();
+            case VkFormat.VK_FORMAT_ASTC_6x5x5_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_6x5x5_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_6x5x5_SFLOAT_BLOCK_EXT:
+                return this.astc6x5x5rgba();
+            case VkFormat.VK_FORMAT_ASTC_6x6x5_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_6x6x5_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_6x6x5_SFLOAT_BLOCK_EXT:
+                return this.astc6x6x5rgba();
+            case VkFormat.VK_FORMAT_ASTC_6x6x6_UNORM_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_6x6x6_SRGB_BLOCK_EXT:
+            case VkFormat.VK_FORMAT_ASTC_6x6x6_SFLOAT_BLOCK_EXT:
+                return this.astc6x6x6rgba();
+            default:
                 throw new Error(`TextureFormatInfo.fromVkFormat has no layout for VkFormat ${vkFormat}.`);
-            }
         }
     }
-}
-
-/** 2D ASTC layouts, in `VkFormat` order (4×4 first, 12×12 last). */
-const ASTC_LAYOUTS: ReadonlyArray<() => TextureFormatInfo> = [
-    TextureFormatInfo.astc4x4rgba, TextureFormatInfo.astc5x4rgba, TextureFormatInfo.astc5x5rgba,
-    TextureFormatInfo.astc6x5rgba, TextureFormatInfo.astc6x6rgba, TextureFormatInfo.astc8x5rgba,
-    TextureFormatInfo.astc8x6rgba, TextureFormatInfo.astc8x8rgba, TextureFormatInfo.astc10x5rgba,
-    TextureFormatInfo.astc10x6rgba, TextureFormatInfo.astc10x8rgba, TextureFormatInfo.astc10x10rgba,
-    TextureFormatInfo.astc12x10rgba, TextureFormatInfo.astc12x12rgba,
-];
-
-/** Layout factory for a 2D ASTC `VkFormat`, or `undefined` for other formats. */
-function astcLayout(vkFormat: VkFormat): (() => TextureFormatInfo) | undefined {
-    if (vkFormat >= VkFormat.ASTC_4X4_UNORM_BLOCK && vkFormat <= VkFormat.ASTC_12X12_SRGB_BLOCK) {
-        return ASTC_LAYOUTS[(vkFormat - VkFormat.ASTC_4X4_UNORM_BLOCK) >> 1];
-    }
-    if (vkFormat >= VkFormat.ASTC_4X4_SFLOAT_BLOCK && vkFormat <= VkFormat.ASTC_12X12_SFLOAT_BLOCK) {
-        return ASTC_LAYOUTS[vkFormat - VkFormat.ASTC_4X4_SFLOAT_BLOCK];
-    }
-    return undefined;
 }

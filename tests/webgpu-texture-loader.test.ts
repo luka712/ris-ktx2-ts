@@ -17,7 +17,7 @@ function mockDevice(features: string[] = []) {
 
 function mockKtx(overrides: Partial<IKtx2Texture>): IKtx2Texture {
     return {
-        width: 8, height: 8, numLevels: 1, needsTranscoding: false, vkFormat: VkFormat.R8G8B8A8_SRGB,
+        baseWidth: 8, baseHeight: 8, numLevels: 1, numFaces: 1, needsTranscoding: false, vkFormat: VkFormat.R8G8B8A8_SRGB,
         getImage: vi.fn(() => new Uint8Array(16)),
         ...overrides,
     } as unknown as IKtx2Texture;
@@ -33,7 +33,7 @@ describe("WebGPUTextureLoader", () => {
         ];
         for (const [vkFormat, format] of cases) {
             const {device} = mockDevice();
-            WebGPUTextureLoader.load(device, mockKtx({vkFormat, width: 12, height: 12}));
+            WebGPUTextureLoader.load(device, mockKtx({vkFormat, baseWidth: 12, baseHeight: 12}));
             expect(device.createTexture.mock.calls[0][0].format).toBe(format);
         }
         const {device} = mockDevice();
@@ -48,12 +48,12 @@ describe("WebGPUTextureLoader", () => {
 
     it("rejects sizes that are not whole blocks", () => {
         const {device} = mockDevice(["texture-compression-bc"]);
-        expect(() => WebGPUTextureLoader.load(device, mockKtx({vkFormat: VkFormat.BC7_UNORM_BLOCK, width: 6}))).toThrow(/block size/);
+        expect(() => WebGPUTextureLoader.load(device, mockKtx({vkFormat: VkFormat.BC7_UNORM_BLOCK, baseWidth: 6}))).toThrow(/block size/);
     });
 
     it("writes every mip level with block-aligned copies", () => {
         const {device, texture} = mockDevice(["texture-compression-bc"]);
-        const ktx = mockKtx({vkFormat: VkFormat.BC7_UNORM_BLOCK, width: 8, height: 8, numLevels: 4});
+        const ktx = mockKtx({vkFormat: VkFormat.BC7_UNORM_BLOCK, baseWidth: 8, baseHeight: 8, numLevels: 4});
         const result = WebGPUTextureLoader.load(device, ktx);
 
         expect(result).toBe(texture);
@@ -79,7 +79,7 @@ describe("WebGPUTextureLoader", () => {
 
     it("uses tight rows for RGBA8", () => {
         const {device} = mockDevice();
-        WebGPUTextureLoader.load(device, mockKtx({width: 5, height: 3}));
+        WebGPUTextureLoader.load(device, mockKtx({baseWidth: 5, baseHeight: 3}));
         expect(device.queue.writeTexture.mock.calls[0][2]).toEqual({offset: 0, bytesPerRow: 20, rowsPerImage: 3});
     });
 
@@ -100,5 +100,23 @@ describe("WebGPUTextureLoader", () => {
             WebGPUTextureLoader.load(device, mockKtx({numLayers, isArray: false}));
             expect(device.createTexture.mock.calls[0][0].size.depthOrArrayLayers).toBe(1);
         }
+    });
+
+    it("uploads every face of every level for a cubemap", () => {
+        const {device} = mockDevice();
+        const ktx = mockKtx({numFaces: 6, numLevels: 2, isCubemap: true});
+        WebGPUTextureLoader.load(device, ktx);
+
+        expect(device.createTexture.mock.calls[0][0].size).toEqual({width: 8, height: 8, depthOrArrayLayers: 6});
+        expect(device.createTexture.mock.calls[0][0].textureBindingViewDimension).toBe("cube");
+        expect(device.queue.writeTexture).toHaveBeenCalledTimes(12);
+        expect(ktx.getImage).toHaveBeenCalledWith(1, 0, 5);
+        expect(device.queue.writeTexture.mock.calls[11][0]).toEqual(expect.objectContaining({mipLevel: 1, origin: {x: 0, y: 0, z: 5}}));
+    });
+
+    it("throws when the texture is a cubemap array", () => {
+        const {device} = mockDevice();
+        const ktx = mockKtx({numFaces: 6, numLayers: 2, isArray: true, isCubemap: true, numLevels: 1});
+        expect(() => WebGPUTextureLoader.load(device, ktx)).toThrow("WebGPUTextureLoader: cubemap arrays are not supported.");
     });
 });

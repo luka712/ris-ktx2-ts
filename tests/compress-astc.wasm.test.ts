@@ -56,8 +56,10 @@ describe("compressAstc with the real libktx wasm", () => {
 
         expect(code).toBe(KtxErrorCode.SUCCESS);
         expect(texture.vkFormat).toBe(expectedFormat);
-        expect(texture.width).toBe(64);
-        expect(texture.height).toBe(64);
+        expect(texture.baseWidth).toBe(64);
+        expect(texture.baseHeight).toBe(64);
+        expect(texture.baseDepth).toBe(0);
+        expect(texture.typeSize).toBe(1);
         expect(texture.needsTranscoding).toBe(false);
         expect(texture.dataSize).toBe(Math.ceil(64 / bw) * Math.ceil(64 / bh) * 16);
         const info = texture.getTextureFormatInfo(texture.vkFormat);
@@ -69,7 +71,10 @@ describe("compressAstc with the real libktx wasm", () => {
         const loaded = factory.createFromBuffer(bytes);
         expect(loaded.vkFormat).toBe(expectedFormat);
         expect(loaded.dataSize).toBe(Math.ceil(64 / bw) * Math.ceil(64 / bh) * 16);
-        expect(loaded.width).toBe(64);
+        expect(loaded.baseWidth).toBe(64);
+        expect(loaded.baseHeight).toBe(64);
+        expect(loaded.baseDepth).toBe(0);
+        expect(loaded.typeSize).toBe(1);
         loaded.delete();
     });
 

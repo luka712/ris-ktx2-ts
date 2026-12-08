@@ -20,3 +20,4 @@ export * from "./IKtxUploadResult";
 export * from "./VkFormat";
 export * from "./WebGPUTextureLoader";
 export * from "./GPUUploadParams";
+export * from "./KtxLevelIndex";

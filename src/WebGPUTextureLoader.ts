@@ -12,9 +12,10 @@ const COPY_DST = 0x02;
 /**
  * Creates WebGPU textures from {@link IKtx2Texture} data.
  *
- * Supports 2D textures with all their mip levels. Upload uncompressed or
- * block-compressed data, for example after {@link IKtx2Texture.transcodeBasis}
- * or {@link IKtx2Texture.compressAstc}.
+ * Supports 2D textures, 2D texture arrays, and cubemaps, with all their mip
+ * levels. Upload uncompressed or block-compressed data,
+ * for example after {@link IKtx2Texture.transcodeBasis} or
+ * {@link IKtx2Texture.compressAstc}.
  *
  * Supported formats: `R8G8B8A8_UNORM`/`_SRGB`, `B8G8R8A8_UNORM`/`_SRGB`,
  * BC3, BC7, ETC2 RGBA, and every 2D ASTC block size (UNORM and sRGB).
@@ -79,7 +80,8 @@ export class WebGPUTextureLoader {
     }
 
     /**
-     * Creates a 2D WebGPU texture and writes every mip level of `ktx` into it.
+     * Creates a 2D, 2D array, or cubemap WebGPU texture and
+     * writes every mip level of `ktx` into it.
      *
      * @param gpu - Device that creates the texture.
      * @param ktx - Texture to upload. It must not need transcoding.
@@ -91,9 +93,22 @@ export class WebGPUTextureLoader {
      */
     public static load(gpu: GPUDevice | null | undefined, ktx: IKtx2Texture, params: GPUUploadParams = {}): GPUTexture {
         const device = WebGPUTextureLoader._validate(gpu, ktx);
-        return ktx.isArray
-            ? WebGPUTextureLoader._loadTexture2DArray(device, ktx, params)
-            : WebGPUTextureLoader._loadTexture2D(device, ktx, params);
+
+        // If the texture is a cubemap, load it as a cubemap.
+        if (ktx.isCubemap) {
+            if (ktx.isArray) {
+                throw new Error("WebGPUTextureLoader: cubemap arrays are not supported.");
+            }
+            return WebGPUTextureLoader._loadTextureCube(device, ktx, params);
+        }
+
+        // If the texture is a 2D array, load it as a 2D array.
+        if (ktx.numLayers > 1) {
+            return WebGPUTextureLoader._loadTexture2DArray(device, ktx, params);
+        }
+
+        // Else it's plain 2D.
+        return WebGPUTextureLoader._loadTexture2D(device, ktx, params);
     }
 
     private static _validate(gpu: GPUDevice | null | undefined, ktx: IKtx2Texture): GPUDevice {
@@ -110,9 +125,9 @@ export class WebGPUTextureLoader {
         const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
 
         const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);
-        if (ktx.width % info.blockWidth !== 0 || ktx.height % info.blockHeight !== 0) {
+        if (ktx.baseWidth % info.blockWidth !== 0 || ktx.baseHeight % info.blockHeight !== 0) {
             throw new Error(
-                `WebGPUTextureLoader: ${ktx.width}×${ktx.height} is not a multiple of the ` +
+                `WebGPUTextureLoader: ${ktx.baseWidth}×${ktx.baseHeight} is not a multiple of the ` +
                 `${info.blockWidth}×${info.blockHeight} block size of ${format}.`,
             );
         }
@@ -120,15 +135,15 @@ export class WebGPUTextureLoader {
         const mipLevelCount = Math.max(1, ktx.numLevels);
         const texture = gpu.createTexture({
             label: ktx.filePath,
-            size: { width: ktx.width, height: ktx.height, depthOrArrayLayers: 1 },
+            size: { width: ktx.baseWidth, height: ktx.baseHeight, depthOrArrayLayers: 1 },
             format,
             mipLevelCount,
             usage: (params.textureUsage ?? DEFAULT_USAGE) | COPY_DST,
         });
 
         for (let level = 0; level < mipLevelCount; level++) {
-            const width = Math.max(1, ktx.width >> level);
-            const height = Math.max(1, ktx.height >> level);
+            const width = Math.max(1, ktx.baseWidth >> level);
+            const height = Math.max(1, ktx.baseHeight >> level);
             const data = ktx.getImage(level, 0, 0);
 
             gpu.queue.writeTexture(
@@ -155,9 +170,9 @@ export class WebGPUTextureLoader {
         const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
 
         const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);
-        if (ktx.width % info.blockWidth !== 0 || ktx.height % info.blockHeight !== 0) {
+        if (ktx.baseWidth % info.blockWidth !== 0 || ktx.baseHeight % info.blockHeight !== 0) {
             throw new Error(
-                `WebGPUTextureLoader: ${ktx.width}×${ktx.height} is not a multiple of the ` +
+                `WebGPUTextureLoader: ${ktx.baseWidth}×${ktx.baseHeight} is not a multiple of the ` +
                 `${info.blockWidth}×${info.blockHeight} block size of ${format}.`,
             );
         }
@@ -166,7 +181,7 @@ export class WebGPUTextureLoader {
         const texture = gpu.createTexture({
             label: ktx.filePath,
             textureBindingViewDimension: "2d-array",
-            size: { width: ktx.width, height: ktx.height, depthOrArrayLayers: ktx.numLayers },
+            size: { width: ktx.baseWidth, height: ktx.baseHeight, depthOrArrayLayers: ktx.numLayers },
             format,
             mipLevelCount,
             usage: (params.textureUsage ?? DEFAULT_USAGE) | COPY_DST,
@@ -174,8 +189,8 @@ export class WebGPUTextureLoader {
 
         for (let layer = 0; layer < ktx.numLayers; layer++) {
             for (let level = 0; level < mipLevelCount; level++) {
-                const width = Math.max(1, ktx.width >> level);
-                const height = Math.max(1, ktx.height >> level);
+                const width = Math.max(1, ktx.baseWidth >> level);
+                const height = Math.max(1, ktx.baseHeight >> level);
                 const data = ktx.getImage(level, layer, 0);
 
                 gpu.queue.writeTexture(
@@ -199,6 +214,54 @@ export class WebGPUTextureLoader {
         return texture;
     }
 
+    private static _loadTextureCube(gpu: GPUDevice, ktx: IKtx2Texture, params: GPUUploadParams): GPUTexture {
+        const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
+
+        const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);
+        if (ktx.baseWidth % info.blockWidth !== 0 || ktx.baseHeight % info.blockHeight !== 0) {
+            throw new Error(
+                `WebGPUTextureLoader: ${ktx.baseWidth}×${ktx.baseHeight} is not a multiple of the ` +
+                `${info.blockWidth}×${info.blockHeight} block size of ${format}.`,
+            );
+        }
+
+        const mipLevelCount = Math.max(1, ktx.numLevels);
+        const texture = gpu.createTexture({
+            label: ktx.filePath,
+            textureBindingViewDimension: "cube",
+            size: { width: ktx.baseWidth, height: ktx.baseHeight, depthOrArrayLayers: 6 },
+            format,
+            mipLevelCount,
+            usage: (params.textureUsage ?? DEFAULT_USAGE) | COPY_DST,
+        });
+
+        for (let level = 0; level < mipLevelCount; level++) {
+            const width = Math.max(1, ktx.baseWidth >> level);
+            const height = Math.max(1, ktx.baseHeight >> level);
+            for (let face = 0; face < 6; face++) {
+                const data = ktx.getImage(level, 0, face);
+
+                gpu.queue.writeTexture(
+                    { texture, mipLevel: level, origin: { x: 0, y: 0, z: face } },
+                    data as Uint8Array<ArrayBuffer>,
+                    {
+                        offset: 0,
+                        bytesPerRow: info.getBytesPerRow(width),
+                        rowsPerImage: info.getBlocksPerColumn(height),
+                    },
+                    {
+                        // Block-compressed copies cover whole blocks.
+                        width: info.getBlocksPerRow(width) * info.blockWidth,
+                        height: info.getBlocksPerColumn(height) * info.blockHeight,
+                        depthOrArrayLayers: 1,
+                    },
+                );
+            }
+
+        }
+
+        return texture;
+    }
 
     /**
      * WebGPU format for a `VkFormat`.

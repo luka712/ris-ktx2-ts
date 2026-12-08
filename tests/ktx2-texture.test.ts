@@ -12,6 +12,7 @@ import {
     VkFormat,
     type IKtxBasisParams,
     type IKtxTextureCreateInfo,
+    KtxDFTransfer,
 } from "../src";
 
 type MockTexture = {
@@ -31,6 +32,10 @@ type MockTexture = {
     writeToMemory: ReturnType<typeof vi.fn>;
     deflateZLIB: ReturnType<typeof vi.fn>;
     deflateZstd: ReturnType<typeof vi.fn>;
+    addKVPairString: ReturnType<typeof vi.fn>;
+    addKVPairByte: ReturnType<typeof vi.fn>;
+    deleteKVPair: ReturnType<typeof vi.fn>;
+    findKeyValue: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
 };
 
@@ -86,9 +91,10 @@ const ASTC_ENUMS = {
 
 const GL_TEXTURE = {name: "webgl-texture"};
 
-/** A KTX2 header is 80 bytes. */
+/** A KTX2 header is 80 bytes, followed by a 24-byte level index per mip level. */
 function headerWithLevels(numLevels: number): Uint8Array {
-    const buffer = new Uint8Array(80);
+    const count = Math.max(1, numLevels);
+    const buffer = new Uint8Array(80 + count * 24);
     new DataView(buffer.buffer).setUint32(40, numLevels, true);
     return buffer;
 }
@@ -98,6 +104,89 @@ const KTX2_IDENTIFIER = [0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0
 function ktx2Header(numLevels: number): Uint8Array {
     const buffer = headerWithLevels(numLevels);
     buffer.set(KTX2_IDENTIFIER, 0);
+    return buffer;
+}
+
+/** 80-byte KTX2 header plus a standard level index at byte 80, 24 bytes per level. */
+function headerWithLevelIndices(
+    levels: Array<{byteOffset: bigint; byteLength: bigint; uncompressedByteLength: bigint}>,
+): Uint8Array {
+    const buffer = new Uint8Array(80 + levels.length * 24);
+    const view = new DataView(buffer.buffer);
+    view.setUint32(40, levels.length, true);
+    for (let i = 0; i < levels.length; i++) {
+        const off = 80 + i * 24;
+        view.setBigUint64(off, levels[i].byteOffset, true);
+        view.setBigUint64(off + 8, levels[i].byteLength, true);
+        view.setBigUint64(off + 16, levels[i].uncompressedByteLength, true);
+    }
+    return buffer;
+}
+
+/** Appends a KTX2 key/value data block after `header` and sets kvdByteOffset / kvdByteLength. */
+function headerWithKvData(
+    header: Uint8Array,
+    pairs: Array<[string, string | Uint8Array]>,
+): Uint8Array {
+    const encoder = new TextEncoder();
+    const entries: Uint8Array[] = [];
+    let kvdLength = 0;
+    for (const [key, value] of pairs) {
+        const keyBytes = encoder.encode(key);
+        const valueBytes = typeof value === "string" ? encoder.encode(value + "\0") : value;
+        const keyAndValue = new Uint8Array(keyBytes.length + 1 + valueBytes.length);
+        keyAndValue.set(keyBytes, 0);
+        keyAndValue.set(valueBytes, keyBytes.length + 1);
+        const pad = (4 - (keyAndValue.length % 4)) % 4;
+        const entry = new Uint8Array(4 + keyAndValue.length + pad);
+        new DataView(entry.buffer).setUint32(0, keyAndValue.length, true);
+        entry.set(keyAndValue, 4);
+        entries.push(entry);
+        kvdLength += entry.length;
+    }
+
+    const kvdOffset = header.byteLength;
+    const buffer = new Uint8Array(kvdOffset + kvdLength);
+    buffer.set(header);
+    let pos = kvdOffset;
+    for (const entry of entries) {
+        buffer.set(entry, pos);
+        pos += entry.length;
+    }
+    const view = new DataView(buffer.buffer);
+    view.setUint32(56, kvdOffset, true);
+    view.setUint32(60, kvdLength, true);
+    return buffer;
+}
+
+/** Appends a KTX2 data format descriptor after `header` and sets dfdByteOffset / dfdByteLength. */
+function headerWithDfd(
+    header: Uint8Array,
+    blocks: Array<{vendorID: number; descriptorType: number; versionNumber: number; descriptorBlockSize?: number}>,
+): Uint8Array {
+    const blockBytes: Uint8Array[] = [];
+    for (const block of blocks) {
+        const size = block.descriptorBlockSize ?? 8;
+        const bytes = new Uint8Array(size);
+        const view = new DataView(bytes.buffer);
+        view.setUint32(0, (block.vendorID & 0x1FFFF) | (block.descriptorType << 17), true);
+        view.setUint32(4, (block.versionNumber & 0xFFFF) | (size << 16), true);
+        blockBytes.push(bytes);
+    }
+
+    const dfdTotalSize = 4 + blockBytes.reduce((sum, block) => sum + block.length, 0);
+    const dfdOffset = header.byteLength;
+    const buffer = new Uint8Array(dfdOffset + dfdTotalSize);
+    buffer.set(header);
+    const view = new DataView(buffer.buffer);
+    view.setUint32(48, dfdOffset, true);
+    view.setUint32(52, dfdTotalSize, true);
+    view.setUint32(dfdOffset, dfdTotalSize, true);
+    let pos = dfdOffset + 4;
+    for (const bytes of blockBytes) {
+        buffer.set(bytes, pos);
+        pos += bytes.length;
+    }
     return buffer;
 }
 
@@ -119,6 +208,10 @@ function createMockKtxTexture(overrides: Partial<MockTexture> = {}): MockTexture
         writeToMemory: vi.fn(() => new Uint8Array([9])),
         deflateZLIB: vi.fn(() => ({value: 0})),
         deflateZstd: vi.fn(() => ({value: 0})),
+        addKVPairString: vi.fn(() => ({value: 0})),
+        addKVPairByte: vi.fn(() => ({value: 0})),
+        deleteKVPair: vi.fn(),
+        findKeyValue: vi.fn(() => null),
         delete: vi.fn(),
         ...overrides,
     };
@@ -161,8 +254,8 @@ describe("Ktx2Texture", () => {
             });
             const texture = createTexture(native, headerWithLevels(1), "textures/scene.ktx2");
 
-            expect(texture.width).toBe(1920);
-            expect(texture.height).toBe(1080);
+            expect(texture.baseWidth).toBe(1920);
+            expect(texture.baseHeight).toBe(1080);
             expect(texture.dataSize).toBe(262144);
             expect(texture.vkFormat).toBe(VkFormat.R8G8B8A8_SRGB);
             expect(texture.filePath).toBe("textures/scene.ktx2");
@@ -208,7 +301,7 @@ describe("Ktx2Texture", () => {
             expect(createTexture(createMockKtxTexture(), {baseWidth: 4, baseHeight: 4}).numLayers).toBe(1);
         });
 
-        it("reads width, height, dataSize, and vkFormat live from the native texture", () => {
+        it("reads baseWidth, baseHeight, dataSize, and vkFormat live from the native texture", () => {
             const native = createMockKtxTexture({vkFormat: VkFormat.UNDEFINED, dataSize: 100});
             const texture = createTexture(native);
 
@@ -219,8 +312,8 @@ describe("Ktx2Texture", () => {
 
             expect(texture.vkFormat).toBe(VkFormat.BC7_UNORM_BLOCK);
             expect(texture.dataSize).toBe(4096);
-            expect(texture.width).toBe(64);
-            expect(texture.height).toBe(32);
+            expect(texture.baseWidth).toBe(64);
+            expect(texture.baseHeight).toBe(32);
         });
 
         it("reads numLevels from create info and defaults to 0 when omitted", () => {
@@ -249,8 +342,8 @@ describe("Ktx2Texture", () => {
             expect(copy).toBeInstanceOf(Ktx2Texture);
             expect(copy.numLevels).toBe(6);
             expect(copy.filePath).toBe("cat.ktx2");
-            expect(copy.width).toBe(32);
-            expect(copy.height).toBe(16);
+            expect(copy.baseWidth).toBe(32);
+            expect(copy.baseHeight).toBe(16);
             expect(native.createCopy).toHaveBeenCalledOnce();
         });
 
@@ -787,6 +880,328 @@ describe("Ktx2Texture", () => {
             texture.delete();
 
             expect(native.delete).toHaveBeenCalledOnce();
+        });
+    });
+
+    describe("baseDepth and typeSize", () => {
+        it("reads baseDepth and typeSize from the KTX2 header at bytes 28 and 16", () => {
+            const header = headerWithLevels(1);
+            const view = new DataView(header.buffer);
+            view.setUint32(16, 2, true);
+            view.setUint32(28, 4, true);
+            const texture = createTexture(createMockKtxTexture(), header);
+
+            expect(texture.typeSize).toBe(2);
+            expect(texture.baseDepth).toBe(4);
+        });
+
+        it("reads baseDepth and typeSize from an offset view", () => {
+            const header = headerWithLevels(1);
+            const view = new DataView(header.buffer);
+            view.setUint32(16, 4, true);
+            view.setUint32(28, 8, true);
+            const padded = new Uint8Array(header.byteLength + 8);
+            padded.set(header, 8);
+
+            const texture = createTexture(createMockKtxTexture(), padded.subarray(8));
+            expect(texture.typeSize).toBe(4);
+            expect(texture.baseDepth).toBe(8);
+        });
+
+        it("reports baseDepth 0 and typeSize 1 for created textures", () => {
+            const texture = createTexture(createMockKtxTexture(), {baseWidth: 4, baseHeight: 4});
+
+            expect(texture.baseDepth).toBe(0);
+            expect(texture.typeSize).toBe(1);
+        });
+
+        it("copies baseDepth and typeSize in createCopy", () => {
+            const header = headerWithLevels(1);
+            const view = new DataView(header.buffer);
+            view.setUint32(16, 2, true);
+            view.setUint32(28, 4, true);
+            const native = createMockKtxTexture({createCopy: vi.fn(() => createMockKtxTexture())});
+            const source = createTexture(native, header);
+
+            const copy = source.createCopy();
+            expect(copy.baseDepth).toBe(4);
+            expect(copy.typeSize).toBe(2);
+        });
+    });
+
+    describe("isCubemap and numFaces", () => {
+        it("reads numFaces from the KTX2 header at byte 36 and treats 6 faces as a cubemap", () => {
+            const cube = headerWithLevels(1);
+            new DataView(cube.buffer).setUint32(36, 6, true);
+            const cubeTexture = createTexture(createMockKtxTexture(), cube);
+            expect(cubeTexture.numFaces).toBe(6);
+            expect(cubeTexture.isCubemap).toBe(true);
+
+            const flat = headerWithLevels(1);
+            new DataView(flat.buffer).setUint32(36, 1, true);
+            const flatTexture = createTexture(createMockKtxTexture(), flat);
+            expect(flatTexture.numFaces).toBe(1);
+            expect(flatTexture.isCubemap).toBe(false);
+        });
+
+        it("takes numFaces and isCubemap from the create info", () => {
+            const cube = createTexture(createMockKtxTexture(), {baseWidth: 4, baseHeight: 4, numFaces: 6, isCubemap: true});
+            expect(cube.numFaces).toBe(6);
+            expect(cube.isCubemap).toBe(true);
+
+            const flat = createTexture(createMockKtxTexture(), {baseWidth: 4, baseHeight: 4});
+            expect(flat.numFaces).toBe(1);
+            expect(flat.isCubemap).toBe(false);
+        });
+
+        it("copies numFaces and isCubemap in createCopy", () => {
+            const cube = headerWithLevels(1);
+            new DataView(cube.buffer).setUint32(36, 6, true);
+            const native = createMockKtxTexture({createCopy: vi.fn(() => createMockKtxTexture())});
+            const copy = createTexture(native, cube).createCopy();
+
+            expect(copy.numFaces).toBe(6);
+            expect(copy.isCubemap).toBe(true);
+        });
+    });
+
+    describe("key-value metadata", () => {
+        it("exposes the KTX2 metadata keys as static constants", () => {
+            expect(Ktx2Texture.ANIMDATA_KEY).toBe("KTXanimData");
+            expect(Ktx2Texture.ORIENTATION_KEY).toBe("KTXorientation");
+            expect(Ktx2Texture.SWIZZLE_KEY).toBe("KTXswizzle");
+            expect(Ktx2Texture.WRITER_KEY).toBe("KTXwriter");
+            expect(Ktx2Texture.WRITER_SCPARAMS_KEY).toBe("KTXwriterScParams");
+        });
+
+        it("forwards addKVPairString, addKVPairByte, and deleteKVPair to libktx", () => {
+            const native = createMockKtxTexture();
+            const texture = createTexture(native);
+            const bytes = new Uint8Array([1, 2, 3]);
+
+            expect(texture.addKVPairString("KTXorientation", "rd")).toBe(KtxErrorCode.SUCCESS);
+            expect(native.addKVPairString).toHaveBeenCalledWith("KTXorientation", "rd");
+            expect(texture.addKVPairByte("KTXanimData", bytes)).toBe(KtxErrorCode.SUCCESS);
+            expect(native.addKVPairByte).toHaveBeenCalledWith("KTXanimData", bytes);
+
+            texture.deleteKVPair("KTXorientation");
+            expect(native.deleteKVPair).toHaveBeenCalledWith("KTXorientation");
+        });
+
+        it("returns the mapped libktx error from addKVPairString and addKVPairByte", () => {
+            const native = createMockKtxTexture({
+                addKVPairString: vi.fn(() => ({value: 11})),
+                addKVPairByte: vi.fn(() => 11),
+            });
+            const texture = createTexture(native);
+
+            expect(texture.addKVPairString("", "x")).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.addKVPairByte("", new Uint8Array([1]))).toBe(KtxErrorCode.INVALID_VALUE);
+        });
+
+        it("findKeyValue decodes UTF-8 and strips the trailing NUL", () => {
+            const values: Record<string, Uint8Array> = {
+                KTXorientation: new TextEncoder().encode("rd\0"),
+                unicode: new TextEncoder().encode("riš\0"),
+                noNul: new TextEncoder().encode("plain"),
+            };
+            const native = createMockKtxTexture({findKeyValue: vi.fn((key: string) => values[key] ?? null)});
+            const texture = createTexture(native);
+
+            expect(texture.findKeyValue("KTXorientation")).toBe("rd");
+            expect(texture.findKeyValue("unicode")).toBe("riš");
+            expect(texture.findKeyValue("noNul")).toBe("plain");
+            expect(native.findKeyValue).toHaveBeenCalledWith("KTXorientation");
+        });
+
+        it("findKeyValue returns undefined when libktx returns null", () => {
+            const native = createMockKtxTexture({findKeyValue: vi.fn(() => null)});
+            expect(createTexture(native).findKeyValue("missing")).toBeUndefined();
+        });
+    });
+
+    describe("getLevelSize", () => {
+        const levels = [
+            {byteOffset: 300n, byteLength: 64n, uncompressedByteLength: 128n},
+            {byteOffset: 260n, byteLength: 16n, uncompressedByteLength: 32n},
+        ];
+
+        it("returns the uncompressedByteLength of the level from the level index", () => {
+            const texture = createTexture(createMockKtxTexture(), headerWithLevelIndices(levels));
+
+            expect(texture.getLevelSize(0)).toBe(128);
+            expect(texture.getLevelSize(1)).toBe(32);
+        });
+
+        it("keeps the load-time level index in createCopy", () => {
+            const native = createMockKtxTexture({createCopy: vi.fn(() => createMockKtxTexture())});
+            const copy = createTexture(native, headerWithLevelIndices(levels)).createCopy();
+
+            expect(copy.getLevelSize(0)).toBe(128);
+            expect(copy.getLevelSize(1)).toBe(32);
+        });
+    });
+
+    describe("kvData", () => {
+        it("reads the key/value data block pointed to by kvdByteOffset and kvdByteLength", () => {
+            const header = headerWithKvData(headerWithLevels(1), [
+                ["KTXorientation", "rd"],
+                ["KTXwriter", "ris-ktx2-ts"],
+            ]);
+            const texture = createTexture(createMockKtxTexture(), header);
+
+            expect(texture.kvData).toEqual({KTXorientation: "rd", KTXwriter: "ris-ktx2-ts"});
+        });
+
+        it("reads kvData from an offset view", () => {
+            const header = headerWithKvData(headerWithLevels(2), [["KTXorientation", "rd"]]);
+            const padded = new Uint8Array(header.byteLength + 8);
+            padded.set(header, 8);
+
+            expect(createTexture(createMockKtxTexture(), padded.subarray(8)).kvData).toEqual({KTXorientation: "rd"});
+        });
+
+        it("is a load-time snapshot that addKVPair does not update", () => {
+            const header = headerWithKvData(headerWithLevels(1), [["KTXorientation", "rd"]]);
+            const texture = createTexture(createMockKtxTexture(), header);
+
+            texture.addKVPairString("KTXwriter", "ris-ktx2-ts");
+            texture.deleteKVPair("KTXorientation");
+
+            expect(texture.kvData).toEqual({KTXorientation: "rd"});
+        });
+
+        it("is empty for created textures and for loaded files without key/value data", () => {
+            expect(createTexture(createMockKtxTexture(), {baseWidth: 4, baseHeight: 4}).kvData).toEqual({});
+            expect(createTexture(createMockKtxTexture(), headerWithLevels(1)).kvData).toEqual({});
+        });
+
+        it("copies kvData in createCopy", () => {
+            const header = headerWithKvData(headerWithLevels(1), [["KTXorientation", "rd"]]);
+            const native = createMockKtxTexture({createCopy: vi.fn(() => createMockKtxTexture())});
+            const copy = createTexture(native, header).createCopy();
+
+            expect(copy.kvData).toEqual({KTXorientation: "rd"});
+        });
+    });
+
+    describe("libktx-shaped accessors", () => {
+        const levels = [
+            {byteOffset: 300n, byteLength: 64n, uncompressedByteLength: 64n},
+            {byteOffset: 260n, byteLength: 16n, uncompressedByteLength: 16n},
+            {byteOffset: 240n, byteLength: 4n, uncompressedByteLength: 4n},
+        ];
+
+        it("exposes the raw DFD words, starting with dfdTotalSize", () => {
+            const header = headerWithDfd(headerWithLevelIndices(levels), [
+                {vendorID: 0, descriptorType: 0, versionNumber: 2, descriptorBlockSize: 8},
+            ]);
+            const texture = createTexture(createMockKtxTexture(), header);
+
+            expect(Array.from(texture.dfd)).toEqual([12, 0, 2 | (8 << 16)]);
+        });
+
+        it("reads the raw DFD from an offset view, as a copy, and is empty when there is no DFD", () => {
+            const header = headerWithDfd(headerWithLevelIndices(levels), [
+                {vendorID: 0, descriptorType: 0, versionNumber: 2, descriptorBlockSize: 8},
+            ]);
+            const padded = new Uint8Array(header.byteLength + 8);
+            padded.set(header, 8);
+            const texture = createTexture(createMockKtxTexture(), padded.subarray(8));
+            expect(Array.from(texture.dfd)).toEqual([12, 0, 2 | (8 << 16)]);
+
+            padded.fill(0, 8);
+            expect(Array.from(texture.dfd)).toEqual([12, 0, 2 | (8 << 16)]);
+            expect(createTexture(createMockKtxTexture(), headerWithLevelIndices(levels)).dfd).toHaveLength(0);
+        });
+
+        it("exposes the level index with file offsets", () => {
+            const texture = createTexture(createMockKtxTexture(), headerWithLevelIndices(levels));
+            expect(texture.levelIndex).toEqual(levels);
+        });
+
+        it("copies the supercompression global data from sgdByteOffset and sgdByteLength", () => {
+            const header = new Uint8Array(200);
+            header.set(headerWithLevelIndices(levels));
+            const view = new DataView(header.buffer);
+            view.setBigUint64(64, 160n, true);
+            view.setBigUint64(72, 3n, true);
+            header.set([7, 8, 9], 160);
+            const texture = createTexture(createMockKtxTexture(), header);
+
+            expect(Array.from(texture.supercompressionGlobalData)).toEqual([7, 8, 9]);
+            header[160] = 0;
+            expect(texture.supercompressionGlobalData[0]).toBe(7);
+            expect(createTexture(createMockKtxTexture(), headerWithLevelIndices(levels)).supercompressionGlobalData).toHaveLength(0);
+        });
+
+        it("keeps dfd, levelIndex, and supercompressionGlobalData in createCopy and leaves them empty for created textures", () => {
+            const header = headerWithDfd(headerWithLevelIndices(levels), [
+                {vendorID: 0, descriptorType: 0, versionNumber: 2, descriptorBlockSize: 8},
+            ]);
+            const native = createMockKtxTexture({createCopy: vi.fn(() => createMockKtxTexture())});
+            const source = createTexture(native, header);
+            const copy = source.createCopy();
+            expect(copy.dfd).toEqual(source.dfd);
+            expect(copy.levelIndex).toEqual(levels);
+            expect(copy.supercompressionGlobalData).toEqual(source.supercompressionGlobalData);
+
+            const created = createTexture(createMockKtxTexture(), {baseWidth: 4, baseHeight: 4} as IKtxTextureCreateInfo);
+            expect(created.dfd).toHaveLength(0);
+            expect(created.levelIndex).toEqual([]);
+            expect(created.supercompressionGlobalData).toHaveLength(0);
+        });
+
+        it("getImageOffset is relative to the smallest level, like ktxTexture2_GetImageOffset", () => {
+            const texture = createTexture(createMockKtxTexture(), headerWithLevelIndices(levels));
+            expect(texture.getImageOffset(2, 0, 0)).toBe(0);
+            expect(texture.getImageOffset(1, 0, 0)).toBe(20);
+            expect(texture.getImageOffset(0, 0, 0)).toBe(60);
+        });
+
+        it("getImageOffset steps by layer, then face or depth slice", () => {
+            const level = [{byteOffset: 240n, byteLength: 1536n, uncompressedByteLength: 1536n}];
+
+            const cube = headerWithLevelIndices(level);
+            new DataView(cube.buffer).setUint32(36, 6, true);
+            expect(createTexture(createMockKtxTexture(), cube).getImageOffset(0, 0, 2)).toBe(512);
+
+            const array = headerWithLevelIndices(level);
+            new DataView(array.buffer).setUint32(32, 3, true);
+            expect(createTexture(createMockKtxTexture(), array).getImageOffset(0, 2, 0)).toBe(1024);
+
+            const cubeArray = headerWithLevelIndices(level);
+            new DataView(cubeArray.buffer).setUint32(32, 2, true);
+            new DataView(cubeArray.buffer).setUint32(36, 6, true);
+            expect(createTexture(createMockKtxTexture(), cubeArray).getImageOffset(0, 1, 1)).toBe(768 + 128);
+
+            // 3D, depth 4 at level 0 and 2 at level 1.
+            const volume = headerWithLevelIndices([
+                {byteOffset: 240n, byteLength: 1024n, uncompressedByteLength: 1024n},
+                {byteOffset: 200n, byteLength: 32n, uncompressedByteLength: 32n},
+            ]);
+            new DataView(volume.buffer).setUint32(28, 4, true);
+            const texture = createTexture(createMockKtxTexture(), volume);
+            expect(texture.getImageOffset(0, 0, 3)).toBe(40 + 768);
+            expect(texture.getImageOffset(1, 0, 1)).toBe(16);
+        });
+
+        it("getImageOffset throws for supercompressed data", () => {
+            const header = headerWithLevelIndices(levels);
+            new DataView(header.buffer).setUint32(44, 2, true);
+            expect(() => createTexture(createMockKtxTexture(), header).getImageOffset(0, 0, 0)).toThrow(/supercompressed/);
+        });
+
+        it("findKeyValueBytes returns a copy of the raw value, NUL included", () => {
+            const value = new Uint8Array([0x72, 0x64, 0]);
+            const native = createMockKtxTexture({findKeyValue: vi.fn((key: string) => key === "KTXorientation" ? value : null)});
+            const texture = createTexture(native);
+
+            const bytes = texture.findKeyValueBytes("KTXorientation");
+            expect(Array.from(bytes!)).toEqual([0x72, 0x64, 0]);
+            value[0] = 0;
+            expect(bytes![0]).toBe(0x72);
+            expect(texture.findKeyValueBytes("missing")).toBeUndefined();
         });
     });
 });
