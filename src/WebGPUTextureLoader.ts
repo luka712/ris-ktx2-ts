@@ -18,10 +18,12 @@ const COPY_DST = 0x02;
  * {@link IKtx2Texture.compressAstc}.
  *
  * Supported formats: `R8G8B8A8_UNORM`/`_SRGB`, `B8G8R8A8_UNORM`/`_SRGB`,
- * BC3, BC7, ETC2 RGBA, and every 2D ASTC block size (UNORM and sRGB).
+ * `A8B8G8R8_UNORM_PACK32`/`_SRGB_PACK32`, BC1, BC2, BC3, BC7, ETC2 RGB,
+ * ETC2 RGB A1, ETC2 RGBA, and every 2D ASTC block size (UNORM and sRGB).
+ * 3-byte `R8G8B8_*` and `B8G8R8_*` formats throw, because WebGPU has none.
  *
  * Request the features your formats need when you create the device:
- * `texture-compression-bc` for BC3 and BC7, `texture-compression-etc2`
+ * `texture-compression-bc` for BC1, BC2, BC3 and BC7, `texture-compression-etc2`
  * for ETC2, and `texture-compression-astc` for ASTC.
  *
  * @example
@@ -40,10 +42,22 @@ export class WebGPUTextureLoader {
         [VkFormat.R8G8B8A8_SRGB]: "rgba8unorm-srgb",
         [VkFormat.B8G8R8A8_UNORM]: "bgra8unorm",
         [VkFormat.B8G8R8A8_SRGB]: "bgra8unorm-srgb",
+        [VkFormat.A8B8G8R8_UNORM_PACK32]: "rgba8unorm",
+        [VkFormat.A8B8G8R8_SRGB_PACK32]: "rgba8unorm-srgb",
+        [VkFormat.BC1_RGB_UNORM_BLOCK]: "bc1-rgba-unorm",
+        [VkFormat.BC1_RGB_SRGB_BLOCK]: "bc1-rgba-unorm-srgb",
+        [VkFormat.BC1_RGBA_UNORM_BLOCK]: "bc1-rgba-unorm",
+        [VkFormat.BC1_RGBA_SRGB_BLOCK]: "bc1-rgba-unorm-srgb",
+        [VkFormat.BC2_UNORM_BLOCK]: "bc2-rgba-unorm",
+        [VkFormat.BC2_SRGB_BLOCK]: "bc2-rgba-unorm-srgb",
         [VkFormat.BC3_UNORM_BLOCK]: "bc3-rgba-unorm",
         [VkFormat.BC3_SRGB_BLOCK]: "bc3-rgba-unorm-srgb",
         [VkFormat.BC7_UNORM_BLOCK]: "bc7-rgba-unorm",
         [VkFormat.BC7_SRGB_BLOCK]: "bc7-rgba-unorm-srgb",
+        [VkFormat.ETC2_R8G8B8_UNORM_BLOCK]: "etc2-rgb8unorm",
+        [VkFormat.ETC2_R8G8B8_SRGB_BLOCK]: "etc2-rgb8unorm-srgb",
+        [VkFormat.ETC2_R8G8B8A1_UNORM_BLOCK]: "etc2-rgb8a1unorm",
+        [VkFormat.ETC2_R8G8B8A1_SRGB_BLOCK]: "etc2-rgb8a1unorm-srgb",
         [VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK]: "etc2-rgba8unorm",
         [VkFormat.ETC2_R8G8B8A8_SRGB_BLOCK]: "etc2-rgba8unorm-srgb",
         [VkFormat.ASTC_4X4_UNORM_BLOCK]: "astc-4x4-unorm",
@@ -272,10 +286,17 @@ export class WebGPUTextureLoader {
      */
     private static _toGPUTextureFormat(vkFormat: VkFormat): GPUTextureFormat {
         const format = WebGPUTextureLoader._formatMap[vkFormat];
+        if (!format && WebGPUTextureLoader._isRgb8(vkFormat)) {
+            throw new Error(`WebGPUTextureLoader: VkFormat ${VkFormat[vkFormat]} has no WebGPU format because WebGPU has no 3-byte RGB formats. Use an RGBA format instead.`);
+        }
         if (!format) {
             throw new Error(`WebGPUTextureLoader: VkFormat ${VkFormat[vkFormat] ?? vkFormat} has no WebGPU format.`);
         }
         return format;
     }
-}
 
+    /** Whether `vkFormat` is a 3-byte `R8G8B8_*` or `B8G8R8_*` format. */
+    private static _isRgb8(vkFormat: VkFormat): boolean {
+        return vkFormat >= VkFormat.R8G8B8_UNORM && vkFormat <= VkFormat.B8G8R8_SRGB;
+    }
+}

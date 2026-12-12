@@ -9,6 +9,7 @@ import {
     KtxTranscodeFlags,
     KtxTranscodeFormat,
     KtxUastcFlags,
+    TextureFormatInfo,
     VkFormat,
     type IKtx2Texture,
 } from "../src";
@@ -118,6 +119,26 @@ describe("getLevelSize with the real libktx wasm", () => {
         expect(loaded.getLevelSize(0)).toBe(expected);
         expect(levelImageSum(loaded, 0, 3, 1)).toBe(expected);
         loaded.delete();
+    });
+
+    it("transcodes to the RGB targets and their alpha-based selectors", () => {
+        const cases: Array<[KtxTranscodeFormat, VkFormat[]]> = [
+            [KtxTranscodeFormat.ETC1_RGB, [VkFormat.ETC2_R8G8B8_UNORM_BLOCK]],
+            [KtxTranscodeFormat.BC1_RGB, [VkFormat.BC1_RGB_UNORM_BLOCK]],
+            [KtxTranscodeFormat.ETC, [VkFormat.ETC2_R8G8B8_UNORM_BLOCK, VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK]],
+            [KtxTranscodeFormat.BC1_OR_3, [VkFormat.BC1_RGB_UNORM_BLOCK, VkFormat.BC3_UNORM_BLOCK]],
+        ];
+        for (const [target, expected] of cases) {
+            const texture = factory.create({baseWidth: 16, baseHeight: 16, vkFormat: VkFormat.R8G8B8A8_UNORM});
+            expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 16))).toBe(KtxErrorCode.SUCCESS);
+            expect(texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LEVEL_FASTEST})).toBe(KtxErrorCode.SUCCESS);
+            const loaded = writeAndReload(factory, texture);
+            expect(loaded.transcodeBasis(target, KtxTranscodeFlags.NONE)).toBe(KtxErrorCode.SUCCESS);
+            expect(expected).toContain(loaded.vkFormat);
+            const info = TextureFormatInfo.fromVkFormat(loaded.vkFormat);
+            expect(loaded.getImage(0, 0, 0).byteLength).toBe(info.getDataSize(16, 16));
+            loaded.delete();
+        }
     });
 
     it("keeps the load-time index size after Basis transcode, which is not the in-memory getImage size", () => {

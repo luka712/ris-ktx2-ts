@@ -98,6 +98,11 @@ export interface IKtx2Texture {
      * {@link IKtx2Texture.deleteKVPair}. Textures from
      * {@link IKtx2Factory.create} report an empty object until they are
      * written and loaded from a buffer.
+      *
+      * @example
+      * ```ts
+      * const orientation = texture.kvData["KTXorientation"];
+      * ```
      */
     readonly kvData: {[id:string]: string};
 
@@ -218,8 +223,10 @@ export interface IKtx2Texture {
     /**
      * Transcodes Basis Universal data to a GPU block format or to RGBA32.
      *
-     * Supported targets: {@link KtxTranscodeFormat.ETC2_RGBA},
-     * {@link KtxTranscodeFormat.BC3_RGBA}, {@link KtxTranscodeFormat.BC7_RGBA},
+     * Supported targets: {@link KtxTranscodeFormat.ETC1_RGB},
+     * {@link KtxTranscodeFormat.ETC2_RGBA}, {@link KtxTranscodeFormat.ETC},
+     * {@link KtxTranscodeFormat.BC1_RGB}, {@link KtxTranscodeFormat.BC3_RGBA},
+     * {@link KtxTranscodeFormat.BC1_OR_3}, {@link KtxTranscodeFormat.BC7_RGBA},
      * {@link KtxTranscodeFormat.ASTC_4X4_RGBA}, and
      * {@link KtxTranscodeFormat.RGBA32}. Any other target throws.
      *
@@ -496,6 +503,15 @@ export interface IKtx2Texture {
      * The GPU must support the format. Check
      * {@link IKtxUploadResult.error}: `0` (`gl.NO_ERROR`) means success.
      *
+     * Enable the WebGL extension for a compressed format with
+     * `gl.getExtension` before uploading:
+     * - BC1, BC2, BC3: `WEBGL_compressed_texture_s3tc`, plus
+     *   `WEBGL_compressed_texture_s3tc_srgb` for sRGB
+     * - BC7: `EXT_texture_compression_bptc`
+     * - ETC2, including `ETC1_RGB` output (stored as ETC2 RGB):
+     *   `WEBGL_compressed_texture_etc`
+     * - ASTC: `WEBGL_compressed_texture_astc`
+     *
      * The texture is created with libktx's default filters. A texture with
      * one mip level needs `TEXTURE_MIN_FILTER` set to `LINEAR` (or mipmaps)
      * before it can be sampled.
@@ -505,6 +521,14 @@ export interface IKtx2Texture {
      * {@link IKtx2Texture.needsTranscoding} is `true`.
      * @returns The upload result containing the error code, created WebGL texture
      * object, and texture target.
+      *
+      * @example
+      * ```ts
+      * // The factory was initialized with { preinitializedWebGLContext: gl }.
+      * const result = texture.glUpload();
+      * if (result.error !== 0) throw new Error(`glUpload failed: ${result.error}`);
+      * gl.bindTexture(result.target, result.object!);
+      * ```
      */
     glUpload(): IKtxUploadResult;
 

@@ -57,12 +57,14 @@ export enum KtxTranscodeFormat {
     /**
      * Opaque PVRTC1 4bpp RGB. Returns alpha data instead when
      * {@link KtxTranscodeFlags.TRANSCODE_ALPHA_DATA_TO_OPAQUE_FORMATS} is set.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
      */
     PVRTC1_4_RGB = 8,
 
     /**
      * PVRTC1 4bpp RGBA. Useful for simple opacity maps.
      * If the texture has no alpha channel, PVRTC1 4bpp RGB is used instead.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
      */
     PVRTC1_4_RGBA = 9,
 
@@ -90,10 +92,14 @@ export enum KtxTranscodeFormat {
 
     /**
      * Opaque PVRTC2 4bpp RGB. Supports arbitrary dimensions, unlike PVRTC1.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
      */
     PVRTC2_4_RGB = 18,
 
-    /** PVRTC2 4bpp RGBA. Premultiplied alpha is recommended. */
+    /**
+     * PVRTC2 4bpp RGBA. Premultiplied alpha is recommended.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
+     */
     PVRTC2_4_RGBA = 19,
 
     /**

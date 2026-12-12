@@ -228,6 +228,10 @@ function createMockKtxLib() {
             BC3_RGBA: "bc3",
             ETC2_RGBA: "etc2",
             RGBA32: "rgba32",
+            ETC1_RGB: "etc1",
+            BC1_RGB: "bc1",
+            ETC: "etc",
+            BC1_OR_3: "bc1or3",
         },
         TranscodeFlags: {
             TRANSCODE_ALPHA_DATA_TO_OPAQUE_FORMATS: "alpha-to-opaque",
@@ -483,7 +487,7 @@ describe("Ktx2Texture", () => {
             const texture = createTexture();
 
             expect(() => texture.transcodeBasis(
-                KtxTranscodeFormat.ETC1_RGB,
+                KtxTranscodeFormat.BC4_R,
                 KtxTranscodeFlags.NONE,
             )).toThrow(/Unsupported transcodeFormat/);
         });
@@ -816,16 +820,16 @@ describe("Ktx2Texture", () => {
 
     describe("getTextureFormatInfo", () => {
         const layouts: Array<[VkFormat, TextureFormatInfo]> = [
-            [VkFormat.ASTC_4X4_UNORM_BLOCK, TextureFormatInfo.astc4x4rgba()],
-            [VkFormat.ASTC_4X4_SRGB_BLOCK, TextureFormatInfo.astc4x4rgba()],
-            [VkFormat.ASTC_6X6_SRGB_BLOCK, TextureFormatInfo.astc6x6rgba()],
-            [VkFormat.ASTC_12X12_UNORM_BLOCK, TextureFormatInfo.astc12x12rgba()],
+            [VkFormat.ASTC_4X4_UNORM_BLOCK, TextureFormatInfo.astc4x4Rgba()],
+            [VkFormat.ASTC_4X4_SRGB_BLOCK, TextureFormatInfo.astc4x4Rgba()],
+            [VkFormat.ASTC_6X6_SRGB_BLOCK, TextureFormatInfo.astc6x6Rgba()],
+            [VkFormat.ASTC_12X12_UNORM_BLOCK, TextureFormatInfo.astc12x12Rgba()],
             [VkFormat.BC7_UNORM_BLOCK, TextureFormatInfo.bc7()],
             [VkFormat.BC7_SRGB_BLOCK, TextureFormatInfo.bc7()],
             [VkFormat.BC3_UNORM_BLOCK, TextureFormatInfo.bc3()],
-            [VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK, TextureFormatInfo.etc2rgba()],
-            [VkFormat.R8G8B8A8_UNORM, TextureFormatInfo.rgba32()],
-            [VkFormat.R8G8B8A8_SRGB, TextureFormatInfo.rgba32()],
+            [VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK, TextureFormatInfo.etc2Rgba()],
+            [VkFormat.R8G8B8A8_UNORM, TextureFormatInfo.rgba8()],
+            [VkFormat.R8G8B8A8_SRGB, TextureFormatInfo.rgba8()],
         ];
 
         it.each(layouts)("returns the block layout for VkFormat %s", (format, expected) => {

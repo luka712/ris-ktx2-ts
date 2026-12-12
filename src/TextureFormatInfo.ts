@@ -141,12 +141,21 @@ export class TextureFormatInfo {
     }
 
     /**
-     * BC7 layout: 4×4 blocks, 16 bytes per block.
+     * BC1 layout: 4×4 blocks, 8 bytes per block.
      *
-     * @returns The BC7 {@link TextureFormatInfo}.
+     * @returns The BC1 {@link TextureFormatInfo}.
      */
-    public static bc7(): TextureFormatInfo {
-        return new TextureFormatInfo(4, 4, 1, 16);
+    public static bc1(): TextureFormatInfo {
+        return new TextureFormatInfo(4,4,1,8);
+    }
+
+    /**
+     * BC2 layout: 4×4 blocks, 16 bytes per block.
+     *
+     * @returns The BC2 {@link TextureFormatInfo}.
+     */
+    public static bc2(): TextureFormatInfo {
+        return new TextureFormatInfo(4,4,1,16);
     }
 
     /**
@@ -159,11 +168,47 @@ export class TextureFormatInfo {
     }
 
     /**
+     * BC7 layout: 4×4 blocks, 16 bytes per block.
+     *
+     * @returns The BC7 {@link TextureFormatInfo}.
+     */
+    public static bc7(): TextureFormatInfo {
+        return new TextureFormatInfo(4, 4, 1, 16);
+    }
+
+    /**
+     * ETC1 layout: 4×4 blocks, 8 bytes per block.
+     *
+     * @returns The ETC1 {@link TextureFormatInfo}.
+     */
+    public static etc1(): TextureFormatInfo {
+        return new TextureFormatInfo(4, 4, 1, 8);
+    }
+
+    /**
+     * ETC2 RGB layout: 4×4 blocks, 8 bytes per block.
+     *
+     * @returns The ETC2 RGB {@link TextureFormatInfo}.
+     */
+    public static etc2Rgb() {
+        return new TextureFormatInfo(4,4,1,8);
+    }
+
+    /**
+     * ETC2 RGB A1
+     *
+     * @returns The ETC2 RGB A1 {@link TextureFormatInfo}.
+     */
+    public static etc2Rgba1() {
+        return new TextureFormatInfo(4,4,1,8);
+    }
+
+    /**
      * ETC2 RGBA layout: 4×4 blocks, 16 bytes per block.
      *
      * @returns The ETC2 RGBA {@link TextureFormatInfo}.
      */
-    public static etc2rgba(): TextureFormatInfo {
+    public static etc2Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(4, 4, 1, 16);
     }
 
@@ -172,7 +217,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 4×4 RGBA {@link TextureFormatInfo}.
      */
-    public static astc4x4rgba(): TextureFormatInfo {
+    public static astc4x4Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(4, 4, 1, 16);
     }
 
@@ -181,7 +226,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 5×4 RGBA {@link TextureFormatInfo}.
      */
-    public static astc5x4rgba(): TextureFormatInfo {
+    public static astc5x4Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(5, 4, 1, 16);
     }
 
@@ -190,7 +235,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 5×5 RGBA {@link TextureFormatInfo}.
      */
-    public static astc5x5rgba(): TextureFormatInfo {
+    public static astc5x5Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(5, 5, 1, 16);
     }
 
@@ -199,7 +244,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 6×5 RGBA {@link TextureFormatInfo}.
      */
-    public static astc6x5rgba(): TextureFormatInfo {
+    public static astc6x5Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(6, 5, 1, 16);
     }
 
@@ -208,7 +253,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 6×6 RGBA {@link TextureFormatInfo}.
      */
-    public static astc6x6rgba(): TextureFormatInfo {
+    public static astc6x6Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(6, 6, 1, 16);
     }
 
@@ -217,7 +262,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 8×5 RGBA {@link TextureFormatInfo}.
      */
-    public static astc8x5rgba(): TextureFormatInfo {
+    public static astc8x5Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(8, 5, 1, 16);
     }
 
@@ -226,7 +271,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 8×6 RGBA {@link TextureFormatInfo}.
      */
-    public static astc8x6rgba(): TextureFormatInfo {
+    public static astc8x6Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(8, 6, 1, 16);
     }
 
@@ -235,7 +280,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 10×5 RGBA {@link TextureFormatInfo}.
      */
-    public static astc10x5rgba(): TextureFormatInfo {
+    public static astc10x5Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(10, 5, 1, 16);
     }
 
@@ -244,7 +289,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 10×6 RGBA {@link TextureFormatInfo}.
      */
-    public static astc10x6rgba(): TextureFormatInfo {
+    public static astc10x6Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(10, 6, 1, 16);
     }
 
@@ -253,7 +298,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 8×8 RGBA {@link TextureFormatInfo}.
      */
-    public static astc8x8rgba(): TextureFormatInfo {
+    public static astc8x8Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(8, 8, 1, 16);
     }
 
@@ -262,7 +307,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 10×8 RGBA {@link TextureFormatInfo}.
      */
-    public static astc10x8rgba(): TextureFormatInfo {
+    public static astc10x8Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(10, 8, 1, 16);
     }
 
@@ -271,7 +316,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 10×10 RGBA {@link TextureFormatInfo}.
      */
-    public static astc10x10rgba(): TextureFormatInfo {
+    public static astc10x10Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(10, 10, 1, 16);
     }
 
@@ -280,7 +325,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 12×10 RGBA {@link TextureFormatInfo}.
      */
-    public static astc12x10rgba(): TextureFormatInfo {
+    public static astc12x10Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(12, 10, 1, 16);
     }
 
@@ -289,7 +334,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 12×12 RGBA {@link TextureFormatInfo}.
      */
-    public static astc12x12rgba(): TextureFormatInfo {
+    public static astc12x12Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(12, 12, 1, 16);
     }
 
@@ -300,7 +345,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 3×3×3 RGBA {@link TextureFormatInfo}.
      */
-    public static astc3x3x3rgba(): TextureFormatInfo {
+    public static astc3x3x3Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(3, 3, 3, 16);
     }
 
@@ -309,7 +354,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 4×3×3 RGBA {@link TextureFormatInfo}.
      */
-    public static astc4x3x3rgba(): TextureFormatInfo {
+    public static astc4x3x3Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(4, 3, 3, 16);
     }
 
@@ -318,7 +363,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 4×4×3 RGBA {@link TextureFormatInfo}.
      */
-    public static astc4x4x3rgba(): TextureFormatInfo {
+    public static astc4x4x3Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(4, 4, 3, 16);
     }
 
@@ -327,7 +372,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 4×4×4 RGBA {@link TextureFormatInfo}.
      */
-    public static astc4x4x4rgba(): TextureFormatInfo {
+    public static astc4x4x4Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(4, 4, 4, 16);
     }
 
@@ -336,7 +381,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 5×4×4 RGBA {@link TextureFormatInfo}.
      */
-    public static astc5x4x4rgba(): TextureFormatInfo {
+    public static astc5x4x4Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(5, 4, 4, 16);
     }
 
@@ -345,7 +390,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 5×5×4 RGBA {@link TextureFormatInfo}.
      */
-    public static astc5x5x4rgba(): TextureFormatInfo {
+    public static astc5x5x4Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(5, 5, 4, 16);
     }
 
@@ -354,7 +399,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 5×5×5 RGBA {@link TextureFormatInfo}.
      */
-    public static astc5x5x5rgba(): TextureFormatInfo {
+    public static astc5x5x5Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(5, 5, 5, 16);
     }
 
@@ -363,7 +408,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 6×5×5 RGBA {@link TextureFormatInfo}.
      */
-    public static astc6x5x5rgba(): TextureFormatInfo {
+    public static astc6x5x5Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(6, 5, 5, 16);
     }
 
@@ -372,7 +417,7 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 6×6×5 RGBA {@link TextureFormatInfo}.
      */
-    public static astc6x6x5rgba(): TextureFormatInfo {
+    public static astc6x6x5Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(6, 6, 5, 16);
     }
 
@@ -381,26 +426,85 @@ export class TextureFormatInfo {
      *
      * @returns The ASTC 6×6×6 RGBA {@link TextureFormatInfo}.
      */
-    public static astc6x6x6rgba(): TextureFormatInfo {
+    public static astc6x6x6Rgba(): TextureFormatInfo {
         return new TextureFormatInfo(6, 6, 6, 16);
+    }
+
+    /**
+     * PVRTC1 RGB 2bpp layout: 8×4 blocks, 8 bytes per block.
+     *
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
+     *
+     * @returns The PVRTC1 2bpp RGB {@link TextureFormatInfo}.
+     */
+    public static pvrtc1Rgb2Bpp(): TextureFormatInfo {
+        return new TextureFormatInfo(8, 4, 1, 8);
+    }
+
+    /**
+     * PVRTC1 RGB 4bpp layout: 4×4 blocks, 8 bytes per block.
+     *
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
+     *
+     * @returns The PVRTC1 4bpp RGB {@link TextureFormatInfo}.
+     */
+    public static pvrtc1Rgb4Bpp(): TextureFormatInfo {
+        return new TextureFormatInfo(4, 4, 1, 8);
+    }
+
+    /**
+     * PVRTC1 RGBA 2bpp layout: 8×4 blocks, 8 bytes per block.
+     *
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
+     *
+     * @returns The PVRTC1 2bpp RGBA {@link TextureFormatInfo}.
+     */
+    public static pvrtc1Rgba2Bpp(): TextureFormatInfo {
+        return new TextureFormatInfo(8, 4, 1, 8);
+    }
+
+    /**
+     * PVRTC1 RGBA 4bpp layout: 4×4 blocks, 8 bytes per block.
+     *
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
+     *
+     * @returns The PVRTC1 4bpp RGBA {@link TextureFormatInfo}.
+     */
+    public static pvrtc1Rgba4Bpp(): TextureFormatInfo {
+        return new TextureFormatInfo(4, 4, 1, 8);
     }
 
     /**
      * PVRTC2 4bpp RGBA layout: 4×4 blocks, 8 bytes per block.
      *
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
+     *
      * @returns The PVRTC2 4bpp RGBA {@link TextureFormatInfo}.
      */
-    public static pvrtc2Rgba4bpp(): TextureFormatInfo {
+    public static pvrtc2Rgba4Bpp(): TextureFormatInfo {
         return new TextureFormatInfo(4, 4, 1, 8);
     }
 
     /**
-     * PVRTC1 4bpp RGBA layout: 4×4 blocks, 8 bytes per block.
+     * PVRTC2 2bpp RGBA layout: 8×4 blocks, 8 bytes per block.
      *
-     * @returns The PVRTC1 4bpp RGBA {@link TextureFormatInfo}.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
+     *
+     * @returns The PVRTC2 2bpp RGBA {@link TextureFormatInfo}.
      */
-    public static pvrtc1Rgba4bpp(): TextureFormatInfo {
-        return new TextureFormatInfo(4, 4, 1, 8);
+    public static pvrtc2Rgba2Bpp(): TextureFormatInfo {
+        return new TextureFormatInfo(8, 4, 1, 8);
+    }
+
+    /**
+     * Uncompressed 8-bit 3-channel layout: 1×1 blocks, 3 bytes per pixel.
+     *
+     * Channel order does not change the size. `B8G8R8_*` uses this same layout.
+     *
+     * @returns The 3-byte {@link TextureFormatInfo}.
+     */
+    public static rgb8(): TextureFormatInfo {
+        return new TextureFormatInfo(1, 1, 1, 3);
     }
 
     /**
@@ -411,7 +515,7 @@ export class TextureFormatInfo {
      *
      * @returns The 4-byte {@link TextureFormatInfo}.
      */
-    public static rgba32(): TextureFormatInfo {
+    public static rgba8(): TextureFormatInfo {
         return new TextureFormatInfo(1, 1, 1, 4);
     }
 
@@ -429,7 +533,7 @@ export class TextureFormatInfo {
      *
      * @returns The 32-bit float depth {@link TextureFormatInfo}.
      */
-    public static depth32float(): TextureFormatInfo {
+    public static depth32Float(): TextureFormatInfo {
         return new TextureFormatInfo(1, 1, 1, 4);
     }
 
@@ -440,15 +544,24 @@ export class TextureFormatInfo {
      * matching unsigned normalized format. Channel order does not change the
      * byte size.
      *
-     * - `R8G8B8A8_*`, `B8G8R8A8_*`, and `A8B8G8R8_*_PACK32` use {@link TextureFormatInfo.rgba32}.
+     * - `R8G8B8_*` and `B8G8R8_*` use {@link TextureFormatInfo.rgb8}.
+     * - `R8G8B8A8_*`, `B8G8R8A8_*`, and `A8B8G8R8_*_PACK32` use {@link TextureFormatInfo.rgba8}.
      * - `D24_UNORM_S8_UINT` uses {@link TextureFormatInfo.depth24Stencil8}.
-     * - `D32_SFLOAT` uses {@link TextureFormatInfo.depth32float}.
+     * - `D32_SFLOAT` uses {@link TextureFormatInfo.depth32Float}.
+     * - `BC1_RGB_*_BLOCK` and `BC1_RGBA_*_BLOCK` use {@link TextureFormatInfo.bc1}.
+     * - `BC2_UNORM_BLOCK` and `BC2_SRGB_BLOCK` use {@link TextureFormatInfo.bc2}.
      * - `BC3_UNORM_BLOCK` and `BC3_SRGB_BLOCK` use {@link TextureFormatInfo.bc3}.
      * - `BC7_UNORM_BLOCK` and `BC7_SRGB_BLOCK` use {@link TextureFormatInfo.bc7}.
-     * - `ETC2_R8G8B8A8_UNORM_BLOCK` and `ETC2_R8G8B8A8_SRGB_BLOCK` use {@link TextureFormatInfo.etc2rgba}.
+     * - `ETC2_R8G8B8_*_BLOCK` uses {@link TextureFormatInfo.etc2Rgb}.
+     * - `ETC2_R8G8B8A1_*_BLOCK` uses {@link TextureFormatInfo.etc2Rgba1}.
+     * - `ETC2_R8G8B8A8_UNORM_BLOCK` and `ETC2_R8G8B8A8_SRGB_BLOCK` use {@link TextureFormatInfo.etc2Rgba}.
+     * - `PVRTC1_*_BLOCK_IMG` and `PVRTC2_*_BLOCK_IMG` use the PVRTC layout with
+     *   the same bits per pixel. Vulkan does not separate PVRTC1 RGB from RGBA,
+     *   so PVRTC1 formats return the RGBA layout, which has the same size.
+     *   PVRTC is legacy.
      * - Every 2D `ASTC_*_UNORM_BLOCK`, `ASTC_*_SRGB_BLOCK`, and
      *   `ASTC_*_SFLOAT_BLOCK` format uses the layout with its block
-     *   size, for example {@link TextureFormatInfo.astc6x6rgba} for `ASTC_6X6_SRGB_BLOCK`.
+     *   size, for example {@link TextureFormatInfo.astc6x6Rgba} for `ASTC_6X6_SRGB_BLOCK`.
      *
      * @param vkFormat - Vulkan format.
      * @returns The matching layout.
@@ -456,6 +569,21 @@ export class TextureFormatInfo {
      */
     public static fromVkFormat(vkFormat: VkFormat): TextureFormatInfo {
         switch (vkFormat) {
+            case VkFormat.R8G8B8_UNORM:
+            case VkFormat.R8G8B8_SNORM:
+            case VkFormat.R8G8B8_USCALED:
+            case VkFormat.R8G8B8_SSCALED:
+            case VkFormat.R8G8B8_UINT:
+            case VkFormat.R8G8B8_SINT:
+            case VkFormat.R8G8B8_SRGB:
+            case VkFormat.B8G8R8_UNORM:
+            case VkFormat.B8G8R8_SNORM:
+            case VkFormat.B8G8R8_USCALED:
+            case VkFormat.B8G8R8_SSCALED:
+            case VkFormat.B8G8R8_UINT:
+            case VkFormat.B8G8R8_SINT:
+            case VkFormat.B8G8R8_SRGB:
+                return this.rgb8();
             case VkFormat.R8G8B8A8_UNORM:
             case VkFormat.R8G8B8A8_SNORM:
             case VkFormat.R8G8B8A8_USCALED:
@@ -477,120 +605,148 @@ export class TextureFormatInfo {
             case VkFormat.A8B8G8R8_UINT_PACK32:
             case VkFormat.A8B8G8R8_SINT_PACK32:
             case VkFormat.A8B8G8R8_SRGB_PACK32:
-                return this.rgba32();
+                return this.rgba8();
             case VkFormat.D24_UNORM_S8_UINT:
                 return this.depth24Stencil8();
             case VkFormat.D32_SFLOAT:
-                return this.depth32float();
+                return this.depth32Float();
             case VkFormat.BC7_UNORM_BLOCK:
             case VkFormat.BC7_SRGB_BLOCK:
                 return this.bc7();
+            case VkFormat.BC1_RGB_UNORM_BLOCK:
+            case VkFormat.BC1_RGB_SRGB_BLOCK:
+            case VkFormat.BC1_RGBA_UNORM_BLOCK:
+            case VkFormat.BC1_RGBA_SRGB_BLOCK:
+                return this.bc1();
+            case VkFormat.BC2_UNORM_BLOCK:
+            case VkFormat.BC2_SRGB_BLOCK:
+                return this.bc2();
             case VkFormat.BC3_UNORM_BLOCK:
             case VkFormat.BC3_SRGB_BLOCK:
                 return this.bc3();
+            case VkFormat.ETC2_R8G8B8_UNORM_BLOCK:
+            case VkFormat.ETC2_R8G8B8_SRGB_BLOCK:
+                return this.etc2Rgb();
+            case VkFormat.ETC2_R8G8B8A1_UNORM_BLOCK:
+            case VkFormat.ETC2_R8G8B8A1_SRGB_BLOCK:
+                return this.etc2Rgba1();
             case VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK:
             case VkFormat.ETC2_R8G8B8A8_SRGB_BLOCK:
-                return this.etc2rgba();
+                return this.etc2Rgba();
 
             // ASTC 2D formats
             case VkFormat.ASTC_4X4_UNORM_BLOCK:
             case VkFormat.ASTC_4X4_SRGB_BLOCK:
             case VkFormat.ASTC_4X4_SFLOAT_BLOCK:
-                return this.astc4x4rgba();
+                return this.astc4x4Rgba();
             case VkFormat.ASTC_5X4_UNORM_BLOCK:
             case VkFormat.ASTC_5X4_SRGB_BLOCK:
             case VkFormat.ASTC_5X4_SFLOAT_BLOCK:
-                return this.astc5x4rgba();
+                return this.astc5x4Rgba();
             case VkFormat.ASTC_5X5_UNORM_BLOCK:
             case VkFormat.ASTC_5X5_SRGB_BLOCK:
             case VkFormat.ASTC_5X5_SFLOAT_BLOCK:
-                return this.astc5x5rgba();
+                return this.astc5x5Rgba();
             case VkFormat.ASTC_6X5_UNORM_BLOCK:
             case VkFormat.ASTC_6X5_SRGB_BLOCK:
             case VkFormat.ASTC_6X5_SFLOAT_BLOCK:
-                return this.astc6x5rgba();
+                return this.astc6x5Rgba();
             case VkFormat.ASTC_6X6_UNORM_BLOCK:
             case VkFormat.ASTC_6X6_SRGB_BLOCK:
             case VkFormat.ASTC_6X6_SFLOAT_BLOCK:
-                return this.astc6x6rgba();
+                return this.astc6x6Rgba();
             case VkFormat.ASTC_8X5_UNORM_BLOCK:
             case VkFormat.ASTC_8X5_SRGB_BLOCK:
             case VkFormat.ASTC_8X5_SFLOAT_BLOCK:
-                return this.astc8x5rgba();
+                return this.astc8x5Rgba();
             case VkFormat.ASTC_8X6_UNORM_BLOCK:
             case VkFormat.ASTC_8X6_SRGB_BLOCK:
             case VkFormat.ASTC_8X6_SFLOAT_BLOCK:
-                return this.astc8x6rgba();
+                return this.astc8x6Rgba();
             case VkFormat.ASTC_10X5_UNORM_BLOCK:
             case VkFormat.ASTC_10X5_SRGB_BLOCK:
             case VkFormat.ASTC_10X5_SFLOAT_BLOCK:
-                return this.astc10x5rgba();
+                return this.astc10x5Rgba();
             case VkFormat.ASTC_10X6_UNORM_BLOCK:
             case VkFormat.ASTC_10X6_SRGB_BLOCK:
             case VkFormat.ASTC_10X6_SFLOAT_BLOCK:
-                return this.astc10x6rgba();
+                return this.astc10x6Rgba();
             case VkFormat.ASTC_8X8_UNORM_BLOCK:
             case VkFormat.ASTC_8X8_SRGB_BLOCK:
             case VkFormat.ASTC_8X8_SFLOAT_BLOCK:
-                return this.astc8x8rgba();
+                return this.astc8x8Rgba();
             case VkFormat.ASTC_10X8_UNORM_BLOCK:
             case VkFormat.ASTC_10X8_SRGB_BLOCK:
             case VkFormat.ASTC_10X8_SFLOAT_BLOCK:
-                return this.astc10x8rgba();
+                return this.astc10x8Rgba();
             case VkFormat.ASTC_10X10_UNORM_BLOCK:
             case VkFormat.ASTC_10X10_SRGB_BLOCK:
             case VkFormat.ASTC_10X10_SFLOAT_BLOCK:
-                return this.astc10x10rgba();
+                return this.astc10x10Rgba();
             case VkFormat.ASTC_12X10_UNORM_BLOCK:
             case VkFormat.ASTC_12X10_SRGB_BLOCK:
             case VkFormat.ASTC_12X10_SFLOAT_BLOCK:
-                return this.astc12x10rgba();
+                return this.astc12x10Rgba();
             case VkFormat.ASTC_12X12_UNORM_BLOCK:
             case VkFormat.ASTC_12X12_SRGB_BLOCK:
             case VkFormat.ASTC_12X12_SFLOAT_BLOCK:
-                return this.astc12x12rgba();
+                return this.astc12x12Rgba();
 
             // ASTC 3D formats
             case VkFormat.VK_FORMAT_ASTC_3x3x3_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_3x3x3_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_3x3x3_SFLOAT_BLOCK_EXT:
-                return this.astc3x3x3rgba();
+                return this.astc3x3x3Rgba();
             case VkFormat.VK_FORMAT_ASTC_4x3x3_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_4x3x3_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_4x3x3_SFLOAT_BLOCK_EXT:
-                return this.astc4x3x3rgba();
+                return this.astc4x3x3Rgba();
             case VkFormat.VK_FORMAT_ASTC_4x4x3_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_4x4x3_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_4x4x3_SFLOAT_BLOCK_EXT:
-                return this.astc4x4x3rgba();
+                return this.astc4x4x3Rgba();
             case VkFormat.VK_FORMAT_ASTC_4x4x4_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_4x4x4_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_4x4x4_SFLOAT_BLOCK_EXT:
-                return this.astc4x4x4rgba();
+                return this.astc4x4x4Rgba();
             case VkFormat.VK_FORMAT_ASTC_5x4x4_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_5x4x4_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_5x4x4_SFLOAT_BLOCK_EXT:
-                return this.astc5x4x4rgba();
+                return this.astc5x4x4Rgba();
             case VkFormat.VK_FORMAT_ASTC_5x5x4_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_5x5x4_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_5x5x4_SFLOAT_BLOCK_EXT:
-                return this.astc5x5x4rgba();
+                return this.astc5x5x4Rgba();
             case VkFormat.VK_FORMAT_ASTC_5x5x5_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_5x5x5_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_5x5x5_SFLOAT_BLOCK_EXT:
-                return this.astc5x5x5rgba();
+                return this.astc5x5x5Rgba();
             case VkFormat.VK_FORMAT_ASTC_6x5x5_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_6x5x5_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_6x5x5_SFLOAT_BLOCK_EXT:
-                return this.astc6x5x5rgba();
+                return this.astc6x5x5Rgba();
             case VkFormat.VK_FORMAT_ASTC_6x6x5_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_6x6x5_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_6x6x5_SFLOAT_BLOCK_EXT:
-                return this.astc6x6x5rgba();
+                return this.astc6x6x5Rgba();
             case VkFormat.VK_FORMAT_ASTC_6x6x6_UNORM_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_6x6x6_SRGB_BLOCK_EXT:
             case VkFormat.VK_FORMAT_ASTC_6x6x6_SFLOAT_BLOCK_EXT:
-                return this.astc6x6x6rgba();
+                return this.astc6x6x6Rgba();
+
+            // PVRTC formats
+            case VkFormat.PVRTC1_2BPP_UNORM_BLOCK_IMG:
+            case VkFormat.PVRTC1_2BPP_SRGB_BLOCK_IMG:
+                return this.pvrtc1Rgba2Bpp();
+            case VkFormat.PVRTC1_4BPP_UNORM_BLOCK_IMG:
+            case VkFormat.PVRTC1_4BPP_SRGB_BLOCK_IMG:
+                return this.pvrtc1Rgba4Bpp();
+            case VkFormat.PVRTC2_2BPP_UNORM_BLOCK_IMG:
+            case VkFormat.PVRTC2_2BPP_SRGB_BLOCK_IMG:
+                return this.pvrtc2Rgba2Bpp();
+            case VkFormat.PVRTC2_4BPP_UNORM_BLOCK_IMG:
+            case VkFormat.PVRTC2_4BPP_SRGB_BLOCK_IMG:
+                return this.pvrtc2Rgba4Bpp();
             default:
                 throw new Error(`TextureFormatInfo.fromVkFormat has no layout for VkFormat ${vkFormat}.`);
         }

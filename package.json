@@ -1,6 +1,6 @@
 {
   "name": "ris-ktx2",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Browser TypeScript library for loading, creating, and transcoding KTX2 textures, including the interfaces, enumerations, and texture-format helpers.",
   "type": "module",
   "author": "Luka Erkapic <erkapic.luka.dev@gmail.com>",
@@ -59,7 +59,9 @@
   },
   "scripts": {
     "build:glue": "node scripts/make-libktx-module.mjs",
+    "build:libktx": "bash scripts/build-libktx.sh && npm run build:glue",
     "build": "npm run build:glue && tsc && vite build",
+    "smoke:no-eval": "node --disallow-code-generation-from-strings scripts/smoke-no-eval.mjs",
     "clean": "rm -rf dist",
     "test": "node scripts/make-libktx-module.mjs --check && vitest run",
     "docs": "typedoc --options typedoc.json",

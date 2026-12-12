@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+### Breaking changes
+- `TextureFormatInfo` format methods are renamed to camelCase, for example `astc4x4x3rgba` is now `astc4x4x3Rgba`.
+- `TextureFormatInfo.rgba32` is renamed to `rgba8`.
+
+### Added
+- `TextureFormatInfo` PVRTC layouts: `pvrtc1Rgb2Bpp`, `pvrtc1Rgb4Bpp`, `pvrtc1Rgba2Bpp`, `pvrtc2Rgba2Bpp`.
+- `TextureFormatInfo.rgb8` for 3-byte RGB and BGR formats.
+- `transcodeBasis` now supports `ETC1_RGB`, `BC1_RGB`, `ETC` and `BC1_OR_3`.
+- `WebGPUTextureLoader` now supports BC1, BC2, ETC2 RGB and ETC2 RGB A1.
+- `TextureFormatInfo.fromVkFormat` now supports `R8G8B8`, `B8G8R8`, BC1, BC2, ETC2 RGB, ETC2 RGB A1 and PVRTC formats.
+
+### Changed
+- A Content Security Policy no longer needs `'unsafe-eval'`; `'wasm-unsafe-eval'` is enough.
+
 ## 0.4.0
 
 ### Breaking changes

@@ -34,6 +34,16 @@ export interface IKtx2Factory {
      * that context current for {@link IKtx2Texture.glUpload}. It is applied
      * on every call, so a later call can switch contexts.
      * @returns A promise that resolves when the module is ready.
+      *
+      * @example
+      * ```ts
+      * const factory = new Ktx2Factory();
+      * await factory.initializeAsync();
+      *
+      * // Serve libktx.wasm yourself, or pass its bytes.
+      * // await factory.initializeAsync({ wasmUrl: "/libktx.wasm" });
+      * // await factory.initializeAsync({ wasmBinary: bytes });
+      * ```
      */
     initializeAsync(params?: IKtx2FactoryInitializeParams): Promise<void>;
 

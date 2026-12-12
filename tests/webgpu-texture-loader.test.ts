@@ -30,6 +30,12 @@ describe("WebGPUTextureLoader", () => {
             [VkFormat.BC7_SRGB_BLOCK, "bc7-rgba-unorm-srgb"],
             [VkFormat.ASTC_4X4_UNORM_BLOCK, "astc-4x4-unorm"],
             [VkFormat.ASTC_12X12_SRGB_BLOCK, "astc-12x12-unorm-srgb"],
+            [VkFormat.A8B8G8R8_SRGB_PACK32, "rgba8unorm-srgb"],
+            [VkFormat.BC1_RGB_UNORM_BLOCK, "bc1-rgba-unorm"],
+            [VkFormat.BC1_RGBA_SRGB_BLOCK, "bc1-rgba-unorm-srgb"],
+            [VkFormat.BC2_UNORM_BLOCK, "bc2-rgba-unorm"],
+            [VkFormat.ETC2_R8G8B8_SRGB_BLOCK, "etc2-rgb8unorm-srgb"],
+            [VkFormat.ETC2_R8G8B8A1_UNORM_BLOCK, "etc2-rgb8a1unorm"],
         ];
         for (const [vkFormat, format] of cases) {
             const {device} = mockDevice();
@@ -38,6 +44,7 @@ describe("WebGPUTextureLoader", () => {
         }
         const {device} = mockDevice();
         expect(() => WebGPUTextureLoader.load(device, mockKtx({vkFormat: VkFormat.UNDEFINED}))).toThrow(/no WebGPU format/);
+        expect(() => WebGPUTextureLoader.load(device, mockKtx({vkFormat: VkFormat.R8G8B8_SRGB}))).toThrow(/no 3-byte RGB formats/);
     });
 
     it("throws without a device or with Basis data", () => {

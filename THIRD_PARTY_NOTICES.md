@@ -2,7 +2,7 @@
 
 The `ris-ktx2` TypeScript source is written for this repository and distributed under the MIT License (see `LICENSE`). Copyright (c) 2026 Luka Erkapic.
 
-This package ships the Khronos libktx WebAssembly build (`libktx.js` and `libktx.wasm`) produced from [KTX-Software](https://github.com/KhronosGroup/KTX-Software). Both files are redistributed at the package root. The built `dist/` bundle also embeds them: `libktx.wasm` as a base64 `data:` URL and `libktx.js` as a string. The Apache License 2.0 text is included at `LICENSES/Apache-2.0.txt`.
+This package ships the Khronos libktx WebAssembly build (`libktx.js` and `libktx.wasm`), compiled from [KTX-Software](https://github.com/KhronosGroup/KTX-Software) `v4.4.2` with Emscripten 4.0.2 by `scripts/build-libktx.sh`. The KTX-Software source is unmodified; the build adds the link flag `-sDYNAMIC_EXECUTION=0`, which keeps the JavaScript glue from using `new Function`. Both files are redistributed at the package root. The built `dist/` bundle includes the glue (as a JavaScript chunk) and `libktx.wasm` (as a separate file, `dist/libktx.wasm`). The Apache License 2.0 text is included at `LICENSES/Apache-2.0.txt`.
 
 The names and numeric values of `KtxTranscodeFormat`, `KtxTranscodeFlags`, `KtxUastcFlags`, `KtxCreateStorage`, and `KtxErrorCode`, and the field names of `IKtxBasisParams`, follow the public libktx API.
 
@@ -12,11 +12,11 @@ Copyright 2010-2024 The Khronos Group Inc. and contributors.
 
 SPDX-License-Identifier: Apache-2.0
 
-`libktx.js` and `libktx.wasm` are the Emscripten/WebAssembly build of libktx:
+`libktx.js` and `libktx.wasm` are the Emscripten/WebAssembly build of libktx, built from the `v4.4.2` tag:
 
 https://github.com/KhronosGroup/KTX-Software
 
-Upstream license overview (v4.3.2): https://github.com/KhronosGroup/KTX-Software/blob/v4.3.2/LICENSE.md
+Upstream license overview (v4.4.2): https://github.com/KhronosGroup/KTX-Software/blob/v4.4.2/LICENSE.md
 
 KTX-Software bundles other projects, including basis_universal. Those C/C++ sources are not redistributed as source in this package; they are compiled into the shipped WebAssembly binary.
 
