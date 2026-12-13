@@ -121,8 +121,12 @@ describe("getLevelSize with the real libktx wasm", () => {
         loaded.delete();
     });
 
-    it("transcodes to the RGB targets and their alpha-based selectors", () => {
+    it("transcodes to the supported block-compressed targets and the alpha-based selectors", () => {
         const cases: Array<[KtxTranscodeFormat, VkFormat[]]> = [
+            [KtxTranscodeFormat.BC4_R, [VkFormat.BC4_UNORM_BLOCK]],
+            [KtxTranscodeFormat.BC5_RG, [VkFormat.BC5_UNORM_BLOCK]],
+            [KtxTranscodeFormat.ETC2_EAC_R11, [VkFormat.EAC_R11_UNORM_BLOCK]],
+            [KtxTranscodeFormat.ETC2_EAC_RG11, [VkFormat.EAC_R11G11_UNORM_BLOCK]],
             [KtxTranscodeFormat.ETC1_RGB, [VkFormat.ETC2_R8G8B8_UNORM_BLOCK]],
             [KtxTranscodeFormat.BC1_RGB, [VkFormat.BC1_RGB_UNORM_BLOCK]],
             [KtxTranscodeFormat.ETC, [VkFormat.ETC2_R8G8B8_UNORM_BLOCK, VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK]],

@@ -5,11 +5,13 @@
  * in the numbering are values libktx does not define.
  *
  * {@link IKtx2Texture.transcodeBasis} currently supports
- * {@link KtxTranscodeFormat.ETC2_RGBA}, {@link KtxTranscodeFormat.BC3_RGBA},
- * {@link KtxTranscodeFormat.BC7_RGBA}, {@link KtxTranscodeFormat.ASTC_4X4_RGBA},
- * and {@link KtxTranscodeFormat.RGBA32}. The members with a `` prefix,
- * {@link KtxTranscodeFormat.BC1_OR_3}, and
- * {@link KtxTranscodeFormat.NO_SELECTION} make it throw.
+ * {@link KtxTranscodeFormat.ETC1_RGB}, {@link KtxTranscodeFormat.ETC2_RGBA},
+ * {@link KtxTranscodeFormat.ETC}, {@link KtxTranscodeFormat.BC1_RGB},
+ * {@link KtxTranscodeFormat.BC3_RGBA}, {@link KtxTranscodeFormat.BC1_OR_3},
+ * {@link KtxTranscodeFormat.BC4_R}, {@link KtxTranscodeFormat.BC5_RG},
+ * {@link KtxTranscodeFormat.BC7_RGBA}, {@link KtxTranscodeFormat.ETC2_EAC_R11},
+ * {@link KtxTranscodeFormat.ETC2_EAC_RG11}, {@link KtxTranscodeFormat.ASTC_4X4_RGBA},
+ * and {@link KtxTranscodeFormat.RGBA32}. Any other member makes it throw.
  */
 export enum KtxTranscodeFormat {
     /**

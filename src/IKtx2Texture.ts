@@ -226,7 +226,9 @@ export interface IKtx2Texture {
      * Supported targets: {@link KtxTranscodeFormat.ETC1_RGB},
      * {@link KtxTranscodeFormat.ETC2_RGBA}, {@link KtxTranscodeFormat.ETC},
      * {@link KtxTranscodeFormat.BC1_RGB}, {@link KtxTranscodeFormat.BC3_RGBA},
-     * {@link KtxTranscodeFormat.BC1_OR_3}, {@link KtxTranscodeFormat.BC7_RGBA},
+     * {@link KtxTranscodeFormat.BC1_OR_3}, {@link KtxTranscodeFormat.BC4_R},
+     * {@link KtxTranscodeFormat.BC5_RG}, {@link KtxTranscodeFormat.BC7_RGBA},
+     * {@link KtxTranscodeFormat.ETC2_EAC_R11}, {@link KtxTranscodeFormat.ETC2_EAC_RG11},
      * {@link KtxTranscodeFormat.ASTC_4X4_RGBA}, and
      * {@link KtxTranscodeFormat.RGBA32}. Any other target throws.
      *
@@ -507,8 +509,9 @@ export interface IKtx2Texture {
      * `gl.getExtension` before uploading:
      * - BC1, BC2, BC3: `WEBGL_compressed_texture_s3tc`, plus
      *   `WEBGL_compressed_texture_s3tc_srgb` for sRGB
+     * - BC4, BC5: `EXT_texture_compression_rgtc`
      * - BC7: `EXT_texture_compression_bptc`
-     * - ETC2, including `ETC1_RGB` output (stored as ETC2 RGB):
+     * - ETC2 and EAC R11/RG11, including `ETC1_RGB` output (stored as ETC2 RGB):
      *   `WEBGL_compressed_texture_etc`
      * - ASTC: `WEBGL_compressed_texture_astc`
      *

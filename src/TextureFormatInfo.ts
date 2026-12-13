@@ -168,6 +168,42 @@ export class TextureFormatInfo {
     }
 
     /**
+     * BC4 layout: 4×4 blocks, 8 bytes per block.
+     *
+     * @returns The BC4 {@link TextureFormatInfo}.
+     */
+    public static bc4(): TextureFormatInfo {
+        return new TextureFormatInfo(4, 4, 1, 8);
+    }
+
+    /**
+     * BC5 layout: 4×4 blocks, 16 bytes per block.
+     *
+     * @returns The BC5 {@link TextureFormatInfo}.
+     */
+    public static bc5(): TextureFormatInfo {
+        return new TextureFormatInfo(4, 4, 1, 16);
+    }
+
+    /**
+     * EAC R11 layout: 4×4 blocks, 8 bytes per block.
+     *
+     * @returns The EAC R11 {@link TextureFormatInfo}.
+     */
+    public static eacR11(): TextureFormatInfo {
+        return new TextureFormatInfo(4, 4, 1, 8);
+    }
+
+    /**
+     * EAC RG11 layout: 4×4 blocks, 16 bytes per block.
+     *
+     * @returns The EAC RG11 {@link TextureFormatInfo}.
+     */
+    public static eacRg11(): TextureFormatInfo {
+        return new TextureFormatInfo(4, 4, 1, 16);
+    }
+
+    /**
      * BC7 layout: 4×4 blocks, 16 bytes per block.
      *
      * @returns The BC7 {@link TextureFormatInfo}.
@@ -497,6 +533,24 @@ export class TextureFormatInfo {
     }
 
     /**
+     * Uncompressed 8-bit 1-channel layout: 1×1 blocks, 1 byte per pixel.
+     *
+     * @returns The 1-byte {@link TextureFormatInfo}.
+     */
+    public static r8(): TextureFormatInfo {
+        return new TextureFormatInfo(1, 1, 1, 1);
+    }
+
+    /**
+     * Uncompressed 8-bit 2-channel layout: 1×1 blocks, 2 bytes per pixel.
+     *
+     * @returns The 2-byte {@link TextureFormatInfo}.
+     */
+    public static rg8(): TextureFormatInfo {
+        return new TextureFormatInfo(1, 1, 1, 2);
+    }
+
+    /**
      * Uncompressed 8-bit 3-channel layout: 1×1 blocks, 3 bytes per pixel.
      *
      * Channel order does not change the size. `B8G8R8_*` uses this same layout.
@@ -544,6 +598,8 @@ export class TextureFormatInfo {
      * matching unsigned normalized format. Channel order does not change the
      * byte size.
      *
+     * - `R8_*` uses {@link TextureFormatInfo.r8}.
+     * - `R8G8_*` uses {@link TextureFormatInfo.rg8}.
      * - `R8G8B8_*` and `B8G8R8_*` use {@link TextureFormatInfo.rgb8}.
      * - `R8G8B8A8_*`, `B8G8R8A8_*`, and `A8B8G8R8_*_PACK32` use {@link TextureFormatInfo.rgba8}.
      * - `D24_UNORM_S8_UINT` uses {@link TextureFormatInfo.depth24Stencil8}.
@@ -551,10 +607,14 @@ export class TextureFormatInfo {
      * - `BC1_RGB_*_BLOCK` and `BC1_RGBA_*_BLOCK` use {@link TextureFormatInfo.bc1}.
      * - `BC2_UNORM_BLOCK` and `BC2_SRGB_BLOCK` use {@link TextureFormatInfo.bc2}.
      * - `BC3_UNORM_BLOCK` and `BC3_SRGB_BLOCK` use {@link TextureFormatInfo.bc3}.
+     * - `BC4_UNORM_BLOCK` and `BC4_SNORM_BLOCK` use {@link TextureFormatInfo.bc4}.
+     * - `BC5_UNORM_BLOCK` and `BC5_SNORM_BLOCK` use {@link TextureFormatInfo.bc5}.
      * - `BC7_UNORM_BLOCK` and `BC7_SRGB_BLOCK` use {@link TextureFormatInfo.bc7}.
      * - `ETC2_R8G8B8_*_BLOCK` uses {@link TextureFormatInfo.etc2Rgb}.
      * - `ETC2_R8G8B8A1_*_BLOCK` uses {@link TextureFormatInfo.etc2Rgba1}.
      * - `ETC2_R8G8B8A8_UNORM_BLOCK` and `ETC2_R8G8B8A8_SRGB_BLOCK` use {@link TextureFormatInfo.etc2Rgba}.
+     * - `EAC_R11_UNORM_BLOCK` and `EAC_R11_SNORM_BLOCK` use {@link TextureFormatInfo.eacR11}.
+     * - `EAC_R11G11_UNORM_BLOCK` and `EAC_R11G11_SNORM_BLOCK` use {@link TextureFormatInfo.eacRg11}.
      * - `PVRTC1_*_BLOCK_IMG` and `PVRTC2_*_BLOCK_IMG` use the PVRTC layout with
      *   the same bits per pixel. Vulkan does not separate PVRTC1 RGB from RGBA,
      *   so PVRTC1 formats return the RGBA layout, which has the same size.
@@ -569,6 +629,22 @@ export class TextureFormatInfo {
      */
     public static fromVkFormat(vkFormat: VkFormat): TextureFormatInfo {
         switch (vkFormat) {
+            case VkFormat.R8_UNORM:
+            case VkFormat.R8_SNORM:
+            case VkFormat.R8_USCALED:
+            case VkFormat.R8_SSCALED:
+            case VkFormat.R8_UINT:
+            case VkFormat.R8_SINT:
+            case VkFormat.R8_SRGB:
+                return this.r8();
+            case VkFormat.R8G8_UNORM:
+            case VkFormat.R8G8_SNORM:
+            case VkFormat.R8G8_USCALED:
+            case VkFormat.R8G8_SSCALED:
+            case VkFormat.R8G8_UINT:
+            case VkFormat.R8G8_SINT:
+            case VkFormat.R8G8_SRGB:
+                return this.rg8();
             case VkFormat.R8G8B8_UNORM:
             case VkFormat.R8G8B8_SNORM:
             case VkFormat.R8G8B8_USCALED:
@@ -624,6 +700,12 @@ export class TextureFormatInfo {
             case VkFormat.BC3_UNORM_BLOCK:
             case VkFormat.BC3_SRGB_BLOCK:
                 return this.bc3();
+            case VkFormat.BC4_UNORM_BLOCK:
+            case VkFormat.BC4_SNORM_BLOCK:
+                return this.bc4();
+            case VkFormat.BC5_UNORM_BLOCK:
+            case VkFormat.BC5_SNORM_BLOCK:
+                return this.bc5();
             case VkFormat.ETC2_R8G8B8_UNORM_BLOCK:
             case VkFormat.ETC2_R8G8B8_SRGB_BLOCK:
                 return this.etc2Rgb();
@@ -633,6 +715,12 @@ export class TextureFormatInfo {
             case VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK:
             case VkFormat.ETC2_R8G8B8A8_SRGB_BLOCK:
                 return this.etc2Rgba();
+            case VkFormat.EAC_R11_UNORM_BLOCK:
+            case VkFormat.EAC_R11_SNORM_BLOCK:
+                return this.eacR11();
+            case VkFormat.EAC_R11G11_UNORM_BLOCK:
+            case VkFormat.EAC_R11G11_SNORM_BLOCK:
+                return this.eacRg11();
 
             // ASTC 2D formats
             case VkFormat.ASTC_4X4_UNORM_BLOCK:

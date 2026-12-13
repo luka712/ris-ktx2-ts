@@ -232,6 +232,10 @@ function createMockKtxLib() {
             BC1_RGB: "bc1",
             ETC: "etc",
             BC1_OR_3: "bc1or3",
+            BC4_R: "bc4",
+            BC5_RG: "bc5",
+            EAC_R11: "eac-r11",
+            EAC_RG11: "eac-rg11",
         },
         TranscodeFlags: {
             TRANSCODE_ALPHA_DATA_TO_OPAQUE_FORMATS: "alpha-to-opaque",
@@ -395,6 +399,10 @@ describe("Ktx2Texture", () => {
             [KtxTranscodeFormat.BC3_RGBA, "bc3"],
             [KtxTranscodeFormat.ETC2_RGBA, "etc2"],
             [KtxTranscodeFormat.RGBA32, "rgba32"],
+            [KtxTranscodeFormat.BC4_R, "bc4"],
+            [KtxTranscodeFormat.BC5_RG, "bc5"],
+            [KtxTranscodeFormat.ETC2_EAC_R11, "eac-r11"],
+            [KtxTranscodeFormat.ETC2_EAC_RG11, "eac-rg11"],
         ];
 
         it.each(formats)("maps %s onto the libktx transcode target", (format, target) => {
@@ -487,7 +495,7 @@ describe("Ktx2Texture", () => {
             const texture = createTexture();
 
             expect(() => texture.transcodeBasis(
-                KtxTranscodeFormat.BC4_R,
+                KtxTranscodeFormat.PVRTC1_4_RGB,
                 KtxTranscodeFlags.NONE,
             )).toThrow(/Unsupported transcodeFormat/);
         });
@@ -841,15 +849,14 @@ describe("Ktx2Texture", () => {
         });
 
         it("throws for a format TextureFormatInfo.fromVkFormat cannot size", () => {
-            expect(() => createTexture().getTextureFormatInfo(VkFormat.R8_UNORM))
-                .toThrow("Unrecognized texture format for R8_UNORM");
+            expect(() => createTexture().getTextureFormatInfo(VkFormat.R16_UNORM))
+                .toThrow("Unrecognized texture format for R16_UNORM");
         });
 
         it("reads values shared with KtxTranscodeFormat as Vulkan formats", () => {
             // VkFormat.R8_SNORM is 10, the same number as KtxTranscodeFormat.ASTC_4X4_RGBA.
             // It must not be sized as ASTC.
-            expect(() => createTexture().getTextureFormatInfo(VkFormat.R8_SNORM))
-                .toThrow("Unrecognized texture format for R8_SNORM");
+            expect(createTexture().getTextureFormatInfo(VkFormat.R8_SNORM)).toEqual(TextureFormatInfo.r8());
         });
 
         it("sizes the texture's current vkFormat after a transcode", () => {

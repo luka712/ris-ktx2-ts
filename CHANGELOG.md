@@ -9,9 +9,10 @@
 ### Added
 - `TextureFormatInfo` PVRTC layouts: `pvrtc1Rgb2Bpp`, `pvrtc1Rgb4Bpp`, `pvrtc1Rgba2Bpp`, `pvrtc2Rgba2Bpp`.
 - `TextureFormatInfo.rgb8` for 3-byte RGB and BGR formats.
-- `transcodeBasis` now supports `ETC1_RGB`, `BC1_RGB`, `ETC` and `BC1_OR_3`.
-- `WebGPUTextureLoader` now supports BC1, BC2, ETC2 RGB and ETC2 RGB A1.
-- `TextureFormatInfo.fromVkFormat` now supports `R8G8B8`, `B8G8R8`, BC1, BC2, ETC2 RGB, ETC2 RGB A1 and PVRTC formats.
+- `transcodeBasis` now supports `ETC1_RGB`, `BC1_RGB`, `ETC`, `BC1_OR_3`, `BC4_R`, `BC5_RG`, `ETC2_EAC_R11` and `ETC2_EAC_RG11`.
+- `WebGPUTextureLoader` now supports R8, R8G8, BC1, BC2, BC4, BC5, ETC2 RGB, ETC2 RGB A1, EAC R11 and EAC RG11.
+- `TextureFormatInfo.fromVkFormat` now supports `R8`, `R8G8`, `R8G8B8`, `B8G8R8`, BC1, BC2, BC4, BC5, ETC2 RGB, ETC2 RGB A1, EAC R11, EAC RG11 and PVRTC formats.
+- `TextureFormatInfo.bc4`, `TextureFormatInfo.bc5`, `TextureFormatInfo.r8`, `TextureFormatInfo.rg8`, `TextureFormatInfo.eacR11` and `TextureFormatInfo.eacRg11` layouts.
 
 ### Changed
 - A Content Security Policy no longer needs `'unsafe-eval'`; `'wasm-unsafe-eval'` is enough.

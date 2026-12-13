@@ -7,8 +7,8 @@ Browser TypeScript library for loading, creating, encoding, and transcoding KTX2
 * Load `.ktx2` files from a URL, a `File`, or bytes in memory
 * Create 2D, 2D array, and cubemap RGBA8 textures
 * Encode to Basis Universal (ETC1S and UASTC) or ASTC
-* Transcode Basis Universal to BC7, BC3, BC1, ETC2 RGBA, ETC1, ASTC 4×4, or RGBA32
-* Upload uncompressed RGB and RGBA, BC1, BC2, BC3, BC7, ETC2, and ASTC textures to WebGL and WebGPU (3-byte RGB is WebGL only)
+* Transcode Basis Universal to BC7, BC5, BC4, BC3, BC1, ETC2 RGBA, ETC1, EAC R11, EAC RG11, ASTC 4×4, or RGBA32
+* Upload uncompressed R, RG, RGB and RGBA, BC1, BC2, BC3, BC4, BC5, BC7, ETC2, EAC, and ASTC textures to WebGL and WebGPU (3-byte RGB is WebGL only)
 * Write KTX2 files to memory, with optional zlib or Zstandard supercompression
 
 ## Install
@@ -57,7 +57,7 @@ texture.delete();
 
 `loadAsync` also accepts a `File`, and `createFromBuffer` takes the bytes of a KTX2 file as any `ArrayBufferView`. Both throw if the fetch fails or the data is not a readable KTX file.
 
-Supported transcode targets are `BC7_RGBA`, `BC3_RGBA`, `BC1_RGB`, `ETC2_RGBA`, `ETC1_RGB`, `ASTC_4X4_RGBA`, and `RGBA32`, plus `ETC` and `BC1_OR_3`, which pick the RGB or RGBA format depending on whether the texture has alpha. Other `KtxTranscodeFormat` values throw for now but will be supported in future releases.
+Supported transcode targets are `BC7_RGBA`, `BC5_RG`, `BC4_R`, `BC3_RGBA`, `BC1_RGB`, `ETC2_RGBA`, `ETC1_RGB`, `ETC2_EAC_R11`, `ETC2_EAC_RG11`, `ASTC_4X4_RGBA`, and `RGBA32`, plus `ETC` and `BC1_OR_3`, which pick the RGB or RGBA format depending on whether the texture has alpha. Other `KtxTranscodeFormat` values throw for now but will be supported in future releases.
 
 ### Create and encode a texture
 

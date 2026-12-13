@@ -506,6 +506,14 @@ export class Ktx2Texture implements IKtx2Texture {
             ktxTranscodeFormat = transcodeTarget.ETC;
         } else if (transcodeFormat == KtxTranscodeFormat.BC1_OR_3) {
             ktxTranscodeFormat = transcodeTarget.BC1_OR_3;
+        } else if (transcodeFormat == KtxTranscodeFormat.BC4_R) {
+            ktxTranscodeFormat = transcodeTarget.BC4_R;
+        } else if (transcodeFormat == KtxTranscodeFormat.BC5_RG) {
+            ktxTranscodeFormat = transcodeTarget.BC5_RG;
+        } else if (transcodeFormat == KtxTranscodeFormat.ETC2_EAC_R11) {
+            ktxTranscodeFormat = transcodeTarget.EAC_R11;
+        } else if (transcodeFormat == KtxTranscodeFormat.ETC2_EAC_RG11) {
+            ktxTranscodeFormat = transcodeTarget.EAC_RG11;
         } else {
             throw new Error(`Unsupported transcodeFormat: ${KtxTranscodeFormat[transcodeFormat] ?? transcodeFormat}`);
         }

@@ -17,14 +17,16 @@ const COPY_DST = 0x02;
  * for example after {@link IKtx2Texture.transcodeBasis} or
  * {@link IKtx2Texture.compressAstc}.
  *
- * Supported formats: `R8G8B8A8_UNORM`/`_SRGB`, `B8G8R8A8_UNORM`/`_SRGB`,
- * `A8B8G8R8_UNORM_PACK32`/`_SRGB_PACK32`, BC1, BC2, BC3, BC7, ETC2 RGB,
- * ETC2 RGB A1, ETC2 RGBA, and every 2D ASTC block size (UNORM and sRGB).
+ * Supported formats: `R8_UNORM`/`_SNORM`/`_UINT`/`_SINT`,
+ * `R8G8_UNORM`/`_SNORM`/`_UINT`/`_SINT`, `R8G8B8A8_UNORM`/`_SRGB`,
+ * `B8G8R8A8_UNORM`/`_SRGB`, `A8B8G8R8_UNORM_PACK32`/`_SRGB_PACK32`,
+ * BC1, BC2, BC3, BC4, BC5, BC7, ETC2 RGB, ETC2 RGB A1, ETC2 RGBA, EAC R11, EAC RG11,
+ * and every 2D ASTC block size (UNORM and sRGB).
  * 3-byte `R8G8B8_*` and `B8G8R8_*` formats throw, because WebGPU has none.
  *
  * Request the features your formats need when you create the device:
- * `texture-compression-bc` for BC1, BC2, BC3 and BC7, `texture-compression-etc2`
- * for ETC2, and `texture-compression-astc` for ASTC.
+ * `texture-compression-bc` for BC1, BC2, BC3, BC4, BC5 and BC7, `texture-compression-etc2`
+ * for ETC2 and EAC R11/RG11, and `texture-compression-astc` for ASTC.
  *
  * @example
  * ```ts
@@ -38,6 +40,14 @@ export class WebGPUTextureLoader {
 
     /** WebGPU format for each supported `VkFormat`. */
     private static readonly _formatMap: Partial<Record<VkFormat, GPUTextureFormat>> = {
+        [VkFormat.R8_UNORM]: "r8unorm",
+        [VkFormat.R8_SNORM]: "r8snorm",
+        [VkFormat.R8_UINT]: "r8uint",
+        [VkFormat.R8_SINT]: "r8sint",
+        [VkFormat.R8G8_UNORM]: "rg8unorm",
+        [VkFormat.R8G8_SNORM]: "rg8snorm",
+        [VkFormat.R8G8_UINT]: "rg8uint",
+        [VkFormat.R8G8_SINT]: "rg8sint",
         [VkFormat.R8G8B8A8_UNORM]: "rgba8unorm",
         [VkFormat.R8G8B8A8_SRGB]: "rgba8unorm-srgb",
         [VkFormat.B8G8R8A8_UNORM]: "bgra8unorm",
@@ -52,6 +62,10 @@ export class WebGPUTextureLoader {
         [VkFormat.BC2_SRGB_BLOCK]: "bc2-rgba-unorm-srgb",
         [VkFormat.BC3_UNORM_BLOCK]: "bc3-rgba-unorm",
         [VkFormat.BC3_SRGB_BLOCK]: "bc3-rgba-unorm-srgb",
+        [VkFormat.BC4_UNORM_BLOCK]: "bc4-r-unorm",
+        [VkFormat.BC4_SNORM_BLOCK]: "bc4-r-snorm",
+        [VkFormat.BC5_UNORM_BLOCK]: "bc5-rg-unorm",
+        [VkFormat.BC5_SNORM_BLOCK]: "bc5-rg-snorm",
         [VkFormat.BC7_UNORM_BLOCK]: "bc7-rgba-unorm",
         [VkFormat.BC7_SRGB_BLOCK]: "bc7-rgba-unorm-srgb",
         [VkFormat.ETC2_R8G8B8_UNORM_BLOCK]: "etc2-rgb8unorm",
@@ -60,6 +74,10 @@ export class WebGPUTextureLoader {
         [VkFormat.ETC2_R8G8B8A1_SRGB_BLOCK]: "etc2-rgb8a1unorm-srgb",
         [VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK]: "etc2-rgba8unorm",
         [VkFormat.ETC2_R8G8B8A8_SRGB_BLOCK]: "etc2-rgba8unorm-srgb",
+        [VkFormat.EAC_R11_UNORM_BLOCK]: "eac-r11unorm",
+        [VkFormat.EAC_R11_SNORM_BLOCK]: "eac-r11snorm",
+        [VkFormat.EAC_R11G11_UNORM_BLOCK]: "eac-rg11unorm",
+        [VkFormat.EAC_R11G11_SNORM_BLOCK]: "eac-rg11snorm",
         [VkFormat.ASTC_4X4_UNORM_BLOCK]: "astc-4x4-unorm",
         [VkFormat.ASTC_4X4_SRGB_BLOCK]: "astc-4x4-unorm-srgb",
         [VkFormat.ASTC_5X4_UNORM_BLOCK]: "astc-5x4-unorm",
