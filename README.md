@@ -5,10 +5,10 @@ Browser TypeScript library for loading, creating, encoding, and transcoding KTX2
 ## Features
 
 * Load `.ktx2` files from a URL, a `File`, or bytes in memory
-* Create 2D, 2D array, and cubemap RGBA8 textures
+* Create 2D, 2D array, and cubemap RGBA8 textures, and convert them to 16-bit packed formats
 * Encode to Basis Universal (ETC1S and UASTC) or ASTC
-* Transcode Basis Universal to BC7, BC3, ETC2 RGBA, ASTC 4×4, or RGBA32
-* Upload textures to WebGL and WebGPU
+* Transcode Basis Universal to BCn, ETC/EAC, ASTC 4×4, or uncompressed formats (RGBA32 and 16-bit packed)
+* Upload uncompressed and block-compressed (BCn, ETC2/EAC, ASTC) textures to WebGL and WebGPU
 * Write KTX2 files to memory, with optional zlib or Zstandard supercompression
 
 ## Install
@@ -57,7 +57,7 @@ texture.delete();
 
 `loadAsync` also accepts a `File`, and `createFromBuffer` takes the bytes of a KTX2 file as any `ArrayBufferView`. Both throw if the fetch fails or the data is not a readable KTX file.
 
-Supported transcode targets are `BC7_RGBA`, `BC3_RGBA`, `ETC2_RGBA`, `ASTC_4X4_RGBA`, and `RGBA32`. Other `KtxTranscodeFormat` values throw for now but will be supported in future releases.
+Supported transcode targets cover BCn, ETC/EAC, ASTC 4×4, and uncompressed RGBA32 and 16-bit packed formats, plus `ETC` and `BC1_OR_3`, which pick the RGB or RGBA format depending on whether the texture has alpha. See `KtxTranscodeFormat` for the full list. Other values return `KtxErrorCode.UNSUPPORTED_FEATURE` for now.
 
 ### Create and encode a texture
 
@@ -118,11 +118,20 @@ gl.bindTexture(result.target, result.object!);
 gl.texParameteri(result.target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 ```
 
+## Guides
+
+- [Getting started](guides/getting-started.md)
+- [Texture arrays](guides/texture-arrays.md): create a 2D array KTX2 from per-layer pixels
+- [Compact formats](guides/compact-formats.md): create RGBA4444, RGB565, or RGB5_A1 KTX2 files
+- [Cubemaps](guides/cubemaps.md)
+- [Uploading to WebGL and WebGPU](guides/uploading-to-webgl-and-webgpu.md)
+
 ## Examples
 
 Two minimal Vite pages encode a PNG to KTX2, then load, transcode and draw the result:
 
 - [`examples/webgl`](examples/webgl/README.md) draws with WebGL2 using `glUpload`. Run it with `npm run example:webgl`.
+- [`examples/webgl-compact-format`](examples/webgl-compact-format/README.md) converts RGBA8 to RGBA4, RGB565, and RGB5_A1, then draws each with `glUpload`. Run it with `npm run example:webgl-compact-format`.
 - [`examples/webgpu`](examples/webgpu/README.md) draws with WebGPU using `gpuUpload`. Run it with `npm run example:webgpu`.
 
 [`examples/webgl-skybox`](examples/webgl-skybox/README.md) creates a KTX2 cubemap from six skybox faces and draws it with WebGL2. Run it with `npm run example:webgl-skybox`.
@@ -138,23 +147,23 @@ Everything is imported from `ris-ktx2`:
 
 * `Ktx2Factory` loads the WebAssembly module and creates or loads textures. It implements `IKtx2Factory`.
 * `IKtx2Texture` is the texture type every factory method returns. Code against this interface. The concrete class is internal.
-* `IKtxBasisParams`, `IKtxAstcParams`, and `IKtxTextureCreateInfo` are the options for `compressBasis`, `compressAstc`, and `create`.
+* `IKtxBasisParams`, `IKtxAstcParams`, `IKtxTextureCreateInfo`, and `IConvertCompactParams` are the options for `compressBasis`, `compressAstc`, `create`, and `convertCompact`.
 * `VkFormat`, `KtxTranscodeFormat`, `KtxTranscodeFlags`, `KtxErrorCode`, `KtxCreateStorage`, `KtxUastcFlags`, `KtxAstcBlockDimension`, `KtxAstcQualityLevel`, and `KtxAstcEncoderMode` are the enumerations you pass to these methods.
-* `texture.glUpload()` creates a WebGL texture in the context passed to `initializeAsync` and returns an `IKtxUploadResult` (`error` is `0` on success).
+* `texture.glUpload()` creates a WebGL texture in the context passed to `initializeAsync` and returns an `IKtxWebGLUploadResult` (`error` is `0` on success).
+* `texture.gpuUpload()` creates a WebGPU texture on the device passed to `initializeAsync` and returns an `IKtxWebGPUUploadResult` (`object` is the `GPUTexture`).
 * `texture.getTextureFormatInfo(texture.vkFormat)` returns a `TextureFormatInfo` with the block size and bytes per block, which you need for WebGL and WebGPU uploads (for example `bytesPerRow`).
 
 Things to know:
 
 * Call `delete()` on every texture when you are done with it. Textures live in WebAssembly memory and are not garbage collected.
 * `getImage` and `writeToMemory` return views into WebAssembly memory. Copy them with `slice()` before you keep them or delete the texture.
-* Methods that return `KtxErrorCode` return the libktx result. Compare it with `KtxErrorCode.SUCCESS`.
+* Methods that return `KtxErrorCode` return the libktx result. Compare it with `KtxErrorCode.SUCCESS`. They do not throw; invalid arguments are logged with `console.error` and returned as a `KtxErrorCode`.
 * `getImage` throws while `needsTranscoding` is `true`. Call `transcodeBasis` first.
 * `width`, `height`, `dataSize`, and `vkFormat` always describe the current data, including after `compressBasis`, `compressAstc`, and `transcodeBasis`.
 
 ## Known issues
 
-* The WebAssembly binary is a separate file, `libktx.wasm`, and is no longer inlined in `index.js`. The built package ships it as `dist/libktx.wasm` (also exported as `ris-ktx2/libktx.wasm`) and fetches it from next to the module with `new URL("./libktx.wasm", import.meta.url)`, which Vite, webpack and Rollup bundle for you. If your bundler or host cannot do that (esbuild IIFE output, a VS Code webview, a CDN), pass `initializeAsync({ wasmUrl })` or `initializeAsync({ wasmBinary })`. See [WebAssembly file and CSP](#webassembly-file-and-csp).
-* libktx's Embind layer still creates its binding functions with `new Function`, so a page with a Content Security Policy must allow `'unsafe-eval'` in `script-src` (this goes away when libktx is rebuilt with `-sDYNAMIC_EXECUTION=0`), `'wasm-unsafe-eval'` (or `'unsafe-eval'`) for WebAssembly compilation, and the origin of `libktx.wasm` in `connect-src`. `data:` is no longer needed.
+* The WebAssembly binary is a separate file, `libktx.wasm`, and is not inlined in `index.js`. The built package ships it as `dist/libktx.wasm` (also exported as `ris-ktx2/libktx.wasm`) and fetches it from next to the module with `new URL("./libktx.wasm", import.meta.url)`, which Vite, webpack and Rollup bundle for you. If your bundler or host cannot do that (esbuild IIFE output, a VS Code webview, a CDN), pass `initializeAsync({ wasmUrl })` or `initializeAsync({ wasmBinary })`. See [WebAssembly file and CSP](#webassembly-file-and-csp).
 * `compressAstc` supports only 2D block dimensions (`D4x4` to `D12x12`). The 3D dimensions in `KtxAstcBlockDimension` are not supported yet.
 
 ## WebAssembly file and CSP
@@ -166,8 +175,7 @@ Things to know:
 await factory.initializeAsync();
 
 // Serve the file yourself (a CDN, a VS Code webview resource URI, a path your bundler does not rewrite).
-import wasmUrl from "ris-ktx2/libktx.wasm?url"; // Vite; or any URL string
-await factory.initializeAsync({ wasmUrl });
+await factory.initializeAsync({ wasmUrl: "https://cdn.example.com/libktx.wasm" });
 
 // Or pass the bytes, for example from a worker or a host that already read the file.
 await factory.initializeAsync({ wasmBinary: bytes });
@@ -176,16 +184,78 @@ await factory.initializeAsync({ wasmBinary: bytes });
 `wasmUrl` and `wasmBinary` only apply to the call that loads the module; later calls ignore them. In Node the default
 `file:` URL is read with `fs` (Node 20.16+ or 22.3+, which have `process.getBuiltinModule`).
 
-Content Security Policy for a page that loads this package:
+When the module cannot find the file next to itself (for example `import.meta.url` is undefined in an IIFE bundle),
+`initializeAsync` throws an error that tells you to pass `wasmUrl` or `wasmBinary`.
+
+### Bundler recipes
+
+Each recipe passes the file to `initializeAsync` explicitly, so it does not depend on `import.meta.url`.
+
+**esbuild** (also IIFE output): embed the wasm in the bundle with the `binary` loader and the `ris-ktx2/libktx.wasm` export.
+Set a `--target` of `es2022` or older, because esbuild's newest default target emits `Uint8Array.fromBase64`, which
+older runtimes lack.
+
+```sh
+esbuild main.ts --bundle --format=iife --target=es2022 --loader:.wasm=binary --outfile=out.js
+```
+
+```ts
+import { Ktx2Factory } from "ris-ktx2";
+import wasmBinary from "ris-ktx2/libktx.wasm"; // a Uint8Array, embedded by the loader
+
+const factory = new Ktx2Factory();
+await factory.initializeAsync({ wasmBinary });
+```
+
+**Vite**: `?url` gives the URL of the emitted file.
+
+```ts
+import wasmUrl from "ris-ktx2/libktx.wasm?url";
+
+await factory.initializeAsync({ wasmUrl });
+```
+
+**webpack 5**: emit the file as an asset and use its URL.
+
+```js
+// webpack.config.js
+module.exports = { module: { rules: [{ test: /libktx\.wasm$/, type: "asset/resource" }] } };
+```
+
+```ts
+import wasmUrl from "ris-ktx2/libktx.wasm";
+
+await factory.initializeAsync({ wasmUrl });
+```
+
+**VS Code webview**: ship `libktx.wasm` with your extension, turn its path into a webview URI in the extension host, and
+pass that to the webview script.
+
+```ts
+// extension host
+const wasmUri = webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, "dist", "libktx.wasm"));
+```
+
+```ts
+// webview script, with wasmUri passed in by the extension host
+await factory.initializeAsync({ wasmUrl: wasmUri.toString() });
+```
+
+Add the URI's origin (`webview.cspSource`) to `connect-src` in the webview's Content Security Policy.
+
+### Content Security Policy
+
+libktx is built without dynamic code evaluation (`-sDYNAMIC_EXECUTION=0`), so the package never calls `eval` or
+`new Function` and a page does not need `'unsafe-eval'`. A page that loads this package needs:
 
 ```
-script-src 'unsafe-eval' 'wasm-unsafe-eval' ...;   # Embind's new Function + WebAssembly compilation
-connect-src <origin of libktx.wasm>;                # the fetch of the wasm file
+script-src 'wasm-unsafe-eval' ...;   # compiling the WebAssembly (or 'unsafe-eval', which also allows it)
+connect-src <origin of libktx.wasm>; # the fetch of the wasm file; not needed with wasmBinary
 ```
 
-The glue is the ES module `libktx.mjs`, generated from the prebuilt `libktx.js` by `scripts/make-libktx-module.mjs`
-(`npm run build:glue`; `libktx.js` itself is untouched). The old build evaluated the glue source with `new Function`; that
-is gone. What remains of `unsafe-eval` comes from inside libktx and needs a rebuild of libktx to remove.
+The glue is the ES module `libktx.mjs`, generated from `libktx.js` by `scripts/make-libktx-module.mjs`
+(`npm run build:glue`). `libktx.js` and `libktx.wasm` are built from Khronos KTX-Software by
+`scripts/build-libktx.sh`; see [`CONTRIBUTING.md`](CONTRIBUTING.md#rebuilding-libktx).
 
 ## KTX2
 
@@ -197,7 +267,7 @@ is gone. What remains of `unsafe-eval` comes from inside libktx and needs a rebu
 npm install
 npm run build   # generate libktx.mjs, tsc, and the Vite library build into dist/ (index.js, libktx.wasm)
 npm test        # Vitest
-npm run docs    # TypeDoc API reference into docs/api/
+npm run docs    # TypeDoc docs into docs/
 npm run clean   # remove dist/
 ```
 

@@ -489,21 +489,21 @@ export enum VkFormat {
   A1B5G5R5_UNORM_PACK16 = 1000470000,
   /** 8-bit alpha, unsigned normalized. */
   A8_UNORM = 1000470001,
-  /** PVRTC1 2 bits per pixel, unsigned normalized. */
+  /** PVRTC1 2 bits per pixel, unsigned normalized. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content. */
   PVRTC1_2BPP_UNORM_BLOCK_IMG = 1000054000,
-  /** PVRTC1 4 bits per pixel, unsigned normalized. */
+  /** PVRTC1 4 bits per pixel, unsigned normalized. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content. */
   PVRTC1_4BPP_UNORM_BLOCK_IMG = 1000054001,
-  /** PVRTC2 2 bits per pixel, unsigned normalized. */
+  /** PVRTC2 2 bits per pixel, unsigned normalized. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content. */
   PVRTC2_2BPP_UNORM_BLOCK_IMG = 1000054002,
-  /** PVRTC2 4 bits per pixel, unsigned normalized. */
+  /** PVRTC2 4 bits per pixel, unsigned normalized. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content. */
   PVRTC2_4BPP_UNORM_BLOCK_IMG = 1000054003,
-  /** PVRTC1 2 bits per pixel, sRGB. */
+  /** PVRTC1 2 bits per pixel, sRGB. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content. */
   PVRTC1_2BPP_SRGB_BLOCK_IMG = 1000054004,
-  /** PVRTC1 4 bits per pixel, sRGB. */
+  /** PVRTC1 4 bits per pixel, sRGB. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content. */
   PVRTC1_4BPP_SRGB_BLOCK_IMG = 1000054005,
-  /** PVRTC2 2 bits per pixel, sRGB. */
+  /** PVRTC2 2 bits per pixel, sRGB. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content. */
   PVRTC2_2BPP_SRGB_BLOCK_IMG = 1000054006,
-  /** PVRTC2 4 bits per pixel, sRGB. */
+  /** PVRTC2 4 bits per pixel, sRGB. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content. */
   PVRTC2_4BPP_SRGB_BLOCK_IMG = 1000054007,
   /** Two 16-bit signed fixed-point components (red and green). Each component has 10 integer bits and 5 fractional bits (NVIDIA). */
   R16G16_SFIXED5_NV = 1000464000,
@@ -733,21 +733,21 @@ export enum VkFormat {
   VK_FORMAT_A1B5G5R5_UNORM_PACK16 = 1000470000,
   // Provided by VK_VERSION_1_4
   VK_FORMAT_A8_UNORM = 1000470001,
-  // Provided by VK_IMG_format_pvrtc
+  // Provided by VK_IMG_format_pvrtc. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
   VK_FORMAT_PVRTC1_2BPP_UNORM_BLOCK_IMG = 1000054000,
-  // Provided by VK_IMG_format_pvrtc
+  // Provided by VK_IMG_format_pvrtc. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
   VK_FORMAT_PVRTC1_4BPP_UNORM_BLOCK_IMG = 1000054001,
-  // Provided by VK_IMG_format_pvrtc
+  // Provided by VK_IMG_format_pvrtc. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
   VK_FORMAT_PVRTC2_2BPP_UNORM_BLOCK_IMG = 1000054002,
-  // Provided by VK_IMG_format_pvrtc
+  // Provided by VK_IMG_format_pvrtc. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
   VK_FORMAT_PVRTC2_4BPP_UNORM_BLOCK_IMG = 1000054003,
-  // Provided by VK_IMG_format_pvrtc
+  // Provided by VK_IMG_format_pvrtc. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
   VK_FORMAT_PVRTC1_2BPP_SRGB_BLOCK_IMG = 1000054004,
-  // Provided by VK_IMG_format_pvrtc
+  // Provided by VK_IMG_format_pvrtc. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
   VK_FORMAT_PVRTC1_4BPP_SRGB_BLOCK_IMG = 1000054005,
-  // Provided by VK_IMG_format_pvrtc
+  // Provided by VK_IMG_format_pvrtc. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
   VK_FORMAT_PVRTC2_2BPP_SRGB_BLOCK_IMG = 1000054006,
-  // Provided by VK_IMG_format_pvrtc
+  // Provided by VK_IMG_format_pvrtc. Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
   VK_FORMAT_PVRTC2_4BPP_SRGB_BLOCK_IMG = 1000054007,
   // Provided by VK_EXT_texture_compression_astc_3d
   VK_FORMAT_ASTC_3x3x3_UNORM_BLOCK_EXT = 1000288000,

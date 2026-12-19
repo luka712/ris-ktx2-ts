@@ -228,6 +228,17 @@ function createMockKtxLib() {
             BC3_RGBA: "bc3",
             ETC2_RGBA: "etc2",
             RGBA32: "rgba32",
+            ETC1_RGB: "etc1",
+            BC1_RGB: "bc1",
+            ETC: "etc",
+            BC1_OR_3: "bc1or3",
+            BC4_R: "bc4",
+            BC5_RG: "bc5",
+            EAC_R11: "eac-r11",
+            EAC_RG11: "eac-rg11",
+            RGB565: "rgb565",
+            BGR565: "bgr565",
+            RGBA4444: "rgba4444",
         },
         TranscodeFlags: {
             TRANSCODE_ALPHA_DATA_TO_OPAQUE_FORMATS: "alpha-to-opaque",
@@ -391,6 +402,13 @@ describe("Ktx2Texture", () => {
             [KtxTranscodeFormat.BC3_RGBA, "bc3"],
             [KtxTranscodeFormat.ETC2_RGBA, "etc2"],
             [KtxTranscodeFormat.RGBA32, "rgba32"],
+            [KtxTranscodeFormat.BC4_R, "bc4"],
+            [KtxTranscodeFormat.BC5_RG, "bc5"],
+            [KtxTranscodeFormat.ETC2_EAC_R11, "eac-r11"],
+            [KtxTranscodeFormat.ETC2_EAC_RG11, "eac-rg11"],
+            [KtxTranscodeFormat.RGB565, "rgb565"],
+            [KtxTranscodeFormat.BGR565, "bgr565"],
+            [KtxTranscodeFormat.RGBA4444, "rgba4444"],
         ];
 
         it.each(formats)("maps %s onto the libktx transcode target", (format, target) => {
@@ -429,13 +447,16 @@ describe("Ktx2Texture", () => {
             expect(native.transcodeBasis).toHaveBeenNthCalledWith(2, "bc3", 36);
         });
 
-        it("throws for flag bits libktx does not define", () => {
+        it("returns INVALID_VALUE for flag bits libktx does not define", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
+            const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(() => texture.transcodeBasis(KtxTranscodeFormat.BC3_RGBA, 1 as KtxTranscodeFlags))
-                .toThrow(/Unsupported transcodeFlags bits: 0x1/);
+            expect(texture.transcodeBasis(KtxTranscodeFormat.BC3_RGBA, 1 as KtxTranscodeFlags))
+                .toBe(KtxErrorCode.INVALID_VALUE);
+            expect(error).toHaveBeenCalledWith("Unsupported transcodeFlags bits: 0x1");
             expect(native.transcodeBasis).not.toHaveBeenCalled();
+            error.mockRestore();
         });
 
         it("returns INVALID_OPERATION when libktx reports error 10", () => {
@@ -469,23 +490,29 @@ describe("Ktx2Texture", () => {
                 .toBe(KtxErrorCode.TRANSCODE_FAILED);
         });
 
-        it("throws a readable message for an unknown libktx error code", () => {
+        it("returns INVALID_OPERATION for an unknown libktx error code", () => {
             const native = createMockKtxTexture({
                 transcodeBasis: vi.fn(() => ({value: 99})),
             });
             const texture = createTexture(native);
+            const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(() => texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.NONE))
-                .toThrow("libktx returned an unknown error code: 99");
+            expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.NONE))
+                .toBe(KtxErrorCode.INVALID_OPERATION);
+            expect(error).toHaveBeenCalledWith("libktx returned an unknown error code: 99");
+            error.mockRestore();
         });
 
-        it("throws for a transcode format this wrapper does not map", () => {
+        it("returns UNSUPPORTED_FEATURE for a transcode format this wrapper does not map", () => {
             const texture = createTexture();
+            const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(() => texture.transcodeBasis(
-                KtxTranscodeFormat.ETC1_RGB,
+            expect(texture.transcodeBasis(
+                KtxTranscodeFormat.PVRTC1_4_RGB,
                 KtxTranscodeFlags.NONE,
-            )).toThrow(/Unsupported transcodeFormat/);
+            )).toBe(KtxErrorCode.UNSUPPORTED_FEATURE);
+            expect(error).toHaveBeenCalledWith("Unsupported transcodeFormat: PVRTC1_4_RGB");
+            error.mockRestore();
         });
     });
 
@@ -572,13 +599,16 @@ describe("Ktx2Texture", () => {
             expect(params.inputSwizzle).toBeUndefined();
         });
 
-        it("throws for an invalid inputSwizzle before calling libktx", () => {
+        it("returns INVALID_VALUE for an invalid inputSwizzle before calling libktx", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
+            const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(() => texture.compressBasis({inputSwizzle: ["r", "g", "x", "a"]})).toThrow(/Invalid inputSwizzle/);
-            expect(() => texture.compressBasis({inputSwizzle: ["r", "g", "b"]})).toThrow(/Invalid inputSwizzle/);
+            expect(texture.compressBasis({inputSwizzle: ["r", "g", "x", "a"]})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.compressBasis({inputSwizzle: ["r", "g", "b"]})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(error).toHaveBeenCalledWith(expect.stringMatching(/Invalid inputSwizzle/));
             expect(native.compressBasis).not.toHaveBeenCalled();
+            error.mockRestore();
         });
 
         it("fills UASTC params from IKtxBasisParams", () => {
@@ -703,15 +733,18 @@ describe("Ktx2Texture", () => {
             expect(AstcParams.lastCreated?.deleted).toBe(true);
         });
 
-        it("throws for invalid params before calling libktx", () => {
+        it("returns INVALID_VALUE for invalid params before calling libktx", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
+            const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(() => texture.compressAstc({inputSwizzle: ["r", "g", "x", "a"]})).toThrow(/Invalid inputSwizzle/);
-            expect(() => texture.compressAstc({blockDimension: 99 as KtxAstcBlockDimension})).toThrow(/Unsupported blockDimension/);
-            expect(() => texture.compressAstc({mode: 7 as KtxAstcEncoderMode})).toThrow(/Unsupported mode/);
-            expect(() => texture.compressAstc({qualityLevel: "BEST" as KtxAstcQualityLevel})).toThrow(/Unsupported qualityLevel/);
+            expect(texture.compressAstc({inputSwizzle: ["r", "g", "x", "a"]})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.compressAstc({blockDimension: 99 as KtxAstcBlockDimension})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.compressAstc({mode: 7 as KtxAstcEncoderMode})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.compressAstc({qualityLevel: "BEST" as KtxAstcQualityLevel})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(error).toHaveBeenCalled();
             expect(native.compressAstc).not.toHaveBeenCalled();
+            error.mockRestore();
         });
 
         it("reflects the new ASTC data through the live getters", () => {
@@ -791,7 +824,21 @@ describe("Ktx2Texture", () => {
 
             expect(gpu.createTexture).toHaveBeenCalledWith(expect.objectContaining({format: "rgba8unorm", mipLevelCount: 1, usage: 0x04 | 0x02}));
             expect(gpu.queue.writeTexture).toHaveBeenCalledOnce();
-            expect(result).toBe(gpu.createTexture.mock.results[0].value);
+            expect(result).toEqual({error: 0, object: gpu.createTexture.mock.results[0].value, target: "2d"});
+        });
+
+        it("reports 2d-array and cube targets", () => {
+            const gpu = device();
+            Ktx2Texture.gpuDevice = gpu as unknown as GPUDevice;
+            const native = createMockKtxTexture({needsTranscoding: false, baseWidth: 4, baseHeight: 4});
+
+            const arrayHeader = headerWithLevels(1);
+            new DataView(arrayHeader.buffer).setUint32(32, 2, true);
+            expect(new Ktx2Texture(createMockKtxLib(), native, arrayHeader).gpuUpload().target).toBe("2d-array");
+
+            const cubeHeader = headerWithLevels(1);
+            new DataView(cubeHeader.buffer).setUint32(36, 6, true);
+            expect(new Ktx2Texture(createMockKtxLib(), native, cubeHeader).gpuUpload().target).toBe("cube");
         });
 
         it("throws when no GPUDevice was set", () => {
@@ -806,6 +853,39 @@ describe("Ktx2Texture", () => {
         });
     });
 
+    describe("convertCompact", () => {
+        it("returns INVALID_VALUE for an unsupported compact format", () => {
+            const native = createMockKtxTexture({needsTranscoding: false});
+            const texture = createTexture(native);
+            const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+            expect(texture.convertCompact({vkFormat: VkFormat.B4G4R4A4_UNORM_PACK16})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(error).toHaveBeenCalledWith(expect.stringMatching(/unsupported VkFormat/));
+            error.mockRestore();
+        });
+
+        it("returns INVALID_OPERATION while the texture still needs transcoding", () => {
+            const texture = createTexture(createMockKtxTexture({needsTranscoding: true}));
+            const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+            expect(texture.convertCompact({vkFormat: VkFormat.R4G4B4A4_UNORM_PACK16})).toBe(KtxErrorCode.INVALID_OPERATION);
+            expect(error).toHaveBeenCalledWith(expect.stringMatching(/transcodeBasis first/));
+            error.mockRestore();
+        });
+
+        it("returns INVALID_OPERATION when the source is not RGBA8", () => {
+            const texture = createTexture(createMockKtxTexture({
+                needsTranscoding: false,
+                vkFormat: VkFormat.BC7_UNORM_BLOCK,
+            }));
+            const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+            expect(texture.convertCompact({vkFormat: VkFormat.R4G4B4A4_UNORM_PACK16})).toBe(KtxErrorCode.INVALID_OPERATION);
+            expect(error).toHaveBeenCalledWith(expect.stringMatching(/must be RGBA8/));
+            error.mockRestore();
+        });
+    });
+
     describe("decodeAstc", () => {
         it("returns the mapped libktx error code", () => {
             const native = createMockKtxTexture();
@@ -816,16 +896,16 @@ describe("Ktx2Texture", () => {
 
     describe("getTextureFormatInfo", () => {
         const layouts: Array<[VkFormat, TextureFormatInfo]> = [
-            [VkFormat.ASTC_4X4_UNORM_BLOCK, TextureFormatInfo.astc4x4rgba()],
-            [VkFormat.ASTC_4X4_SRGB_BLOCK, TextureFormatInfo.astc4x4rgba()],
-            [VkFormat.ASTC_6X6_SRGB_BLOCK, TextureFormatInfo.astc6x6rgba()],
-            [VkFormat.ASTC_12X12_UNORM_BLOCK, TextureFormatInfo.astc12x12rgba()],
+            [VkFormat.ASTC_4X4_UNORM_BLOCK, TextureFormatInfo.astc4x4Rgba()],
+            [VkFormat.ASTC_4X4_SRGB_BLOCK, TextureFormatInfo.astc4x4Rgba()],
+            [VkFormat.ASTC_6X6_SRGB_BLOCK, TextureFormatInfo.astc6x6Rgba()],
+            [VkFormat.ASTC_12X12_UNORM_BLOCK, TextureFormatInfo.astc12x12Rgba()],
             [VkFormat.BC7_UNORM_BLOCK, TextureFormatInfo.bc7()],
             [VkFormat.BC7_SRGB_BLOCK, TextureFormatInfo.bc7()],
             [VkFormat.BC3_UNORM_BLOCK, TextureFormatInfo.bc3()],
-            [VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK, TextureFormatInfo.etc2rgba()],
-            [VkFormat.R8G8B8A8_UNORM, TextureFormatInfo.rgba32()],
-            [VkFormat.R8G8B8A8_SRGB, TextureFormatInfo.rgba32()],
+            [VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK, TextureFormatInfo.etc2Rgba()],
+            [VkFormat.R8G8B8A8_UNORM, TextureFormatInfo.rgba8()],
+            [VkFormat.R8G8B8A8_SRGB, TextureFormatInfo.rgba8()],
         ];
 
         it.each(layouts)("returns the block layout for VkFormat %s", (format, expected) => {
@@ -837,15 +917,14 @@ describe("Ktx2Texture", () => {
         });
 
         it("throws for a format TextureFormatInfo.fromVkFormat cannot size", () => {
-            expect(() => createTexture().getTextureFormatInfo(VkFormat.R8_UNORM))
-                .toThrow("Unrecognized texture format for R8_UNORM");
+            expect(() => createTexture().getTextureFormatInfo(VkFormat.R16_UNORM))
+                .toThrow("Unrecognized texture format for R16_UNORM");
         });
 
         it("reads values shared with KtxTranscodeFormat as Vulkan formats", () => {
             // VkFormat.R8_SNORM is 10, the same number as KtxTranscodeFormat.ASTC_4X4_RGBA.
             // It must not be sized as ASTC.
-            expect(() => createTexture().getTextureFormatInfo(VkFormat.R8_SNORM))
-                .toThrow("Unrecognized texture format for R8_SNORM");
+            expect(createTexture().getTextureFormatInfo(VkFormat.R8_SNORM)).toEqual(TextureFormatInfo.r8());
         });
 
         it("sizes the texture's current vkFormat after a transcode", () => {

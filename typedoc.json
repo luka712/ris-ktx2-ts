@@ -1,9 +1,11 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["src/index.ts"],
+  "entryPoints": [
+    "src/index.ts"
+  ],
   "tsconfig": "tsconfig.json",
-  "out": "docs/api",
-  "readme": "none",
+  "out": "docs",
+  "readme": "README.md",
   "excludeInternal": true,
   "excludeExternals": true,
   "githubPages": true,

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0
+
+### Breaking changes
+- `TextureFormatInfo` format methods are renamed to camelCase, for example `astc4x4x3rgba` is now `astc4x4x3Rgba`.
+- `TextureFormatInfo.rgba32` is renamed to `rgba8`.
+- The `TextureFormatInfo` constructor takes a `channels` argument.
+- Methods that return `KtxErrorCode` no longer throw. Invalid arguments and unknown libktx results are logged with `console.error` and returned as a `KtxErrorCode`.
+- `IKtxUploadResult` is renamed to `IKtxWebGLUploadResult`.
+- `gpuUpload` returns an `IKtxWebGPUUploadResult`. The created `GPUTexture` is `result.object`.
+- `GPUUploadParams` is renamed to `IGPUUploadParams`.
+- `WebGPUTextureLoader` is no longer exported. Use `texture.gpuUpload` instead.
+
+### Added
+- `transcodeBasis` supports more targets: BC1, BC4, BC5, ETC1, EAC R11/RG11, `ETC`, `BC1_OR_3`, and the 16-bit packed `RGB565`, `BGR565` and `RGBA4444`.
+- `glUpload` and `gpuUpload` support R8, R8G8, BC1, BC2, BC4, BC5, ETC2 RGB, ETC2 RGB A1 and EAC.
+- `convertCompact` converts RGBA8 textures to the 16-bit packed RGBA4444, RGB565 and RGB5A1 formats.
+- `TextureFormatInfo.channels`, the number of channels per pixel.
+- `TextureFormatInfo` layouts and `fromVkFormat` support for the new formats: 8-bit R, RG and RGB, BCn, ETC2/EAC, 16-bit packed and PVRTC.
+- Guides for texture arrays and compact formats.
+
+### Changed
+- A Content Security Policy no longer needs `'unsafe-eval'`; `'wasm-unsafe-eval'` is enough.
+
 ## 0.4.0
 
 ### Breaking changes

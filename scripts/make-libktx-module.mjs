@@ -1,10 +1,11 @@
-// Generates libktx.mjs, an ES module version of the prebuilt Emscripten glue libktx.js, so the library can load it
-// with a normal `import()` instead of evaluating the source with `new Function`.
+// Generates libktx.mjs, an ES module version of the Emscripten glue libktx.js (built by scripts/build-libktx.sh), so
+// the library can load it with a normal `import()` instead of evaluating the source with `new Function`.
 //
 // libktx.js itself is not modified. libktx.mjs is libktx.js plus:
 //   - a small header that defines Node stand-ins (`__ktxRequire`, `__ktxDirname`, `__ktxFilename`), because an ES module
 //     has no `require`, `__dirname` or `__filename`, and the glue reads them when it detects Node;
-//   - the CommonJS / AMD export tail of the glue removed (an ES module exports LIBKTX instead);
+//   - the CommonJS / AMD export tail of the glue removed (an ES module exports LIBKTX instead; see CJS_TAIL below for
+//     how it is matched);
 //   - three identifier renames in the glue text: `require(` -> `__ktxRequire(`, `__dirname` -> `__ktxDirname` and
 //     `__filename` -> `__ktxFilename` (in a browser the stand-ins are `undefined` or throw, which matches the old behaviour);
 //   - `export default LIBKTX;` at the end (libktx.js ends with `var LIBKTX = createKtxModule;`).
@@ -16,11 +17,18 @@ import {fileURLToPath} from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const CJS_TAIL = `if(typeof exports==="object"&&typeof module==="object"){module.exports=createKtxModule;module.exports.default=createKtxModule}else if(typeof define==="function"&&define["amd"])define([],()=>createKtxModule);`;
+// The glue ends with a CommonJS / AMD export block. Khronos' prebuilt libktx.js has it minified onto one line; a glue
+// built by scripts/build-libktx.sh has the same code with different whitespace (and may differ again with another
+// Emscripten version). So match it with a whitespace-tolerant regex instead of an exact string: from the
+// `if (typeof exports === "object" && typeof module === "object")` check to `define([], () => createKtxModule);`.
+const CJS_TAIL = /if\s*\(\s*typeof exports\s*===\s*["']object["']\s*&&\s*typeof module\s*===\s*["']object["']\s*\)[\s\S]*?define\(\s*\[\s*\]\s*,\s*\(\s*\)\s*=>\s*createKtxModule\s*\)\s*;?/;
 
 export function generateLibktxModule(glue) {
-    if (!glue.includes(CJS_TAIL)) {
-        throw new Error("libktx.js has a different CommonJS export tail than expected; update scripts/make-libktx-module.mjs.");
+    if (!CJS_TAIL.test(glue)) {
+        throw new Error(
+            "libktx.js has no CommonJS export tail this script recognises (the `if (typeof exports === \"object\" && typeof module === " +
+            "\"object\") ... define([], () => createKtxModule)` block). The glue was probably built differently; update CJS_TAIL in " +
+            "scripts/make-libktx-module.mjs.");
     }
     const renamed = glue
         .replace(CJS_TAIL, "")

@@ -56,11 +56,10 @@ async function readWasmBytes(url: string | URL): Promise<ArrayBuffer | Uint8Arra
  * `libktx.mjs`, loaded with `import()`.
  *
  * A Content Security Policy must allow WebAssembly compilation
- * (`wasm-unsafe-eval` or `unsafe-eval`) and fetching the wasm URL
- * (`connect-src`). It must also allow `unsafe-eval` in `script-src`, because
- * libktx's Embind layer still creates its binding functions with
- * `new Function`. That goes away when libktx is rebuilt without dynamic
- * execution.
+ * (`wasm-unsafe-eval`, or `unsafe-eval`) and fetching the wasm URL
+ * (`connect-src`). It does not need `unsafe-eval` in `script-src`: libktx is
+ * built with `-sDYNAMIC_EXECUTION=0` (see `scripts/build-libktx.sh`), so its
+ * Embind layer no longer uses `new Function`.
  *
  * @param options - See {@link KtxModuleOptions}. Other keys are Emscripten
  * module options, merged after `wasmBinary`, so they can override it.
@@ -73,6 +72,13 @@ export async function createKtxModuleAsync(options: KtxModuleOptions = {}): Prom
 
     // 1. Load the WebAssembly binary. The literal `new URL(..., import.meta.url)` form is what bundlers
     //    (Vite, webpack, Rollup) recognise and turn into an emitted asset.
+    //    `import.meta.url` is undefined when this module is bundled as an IIFE, which cannot resolve a URL next to
+    //    itself. `new URL(...)` would then fail with a bare "Invalid URL", so say what to do instead.
+    if (!providedBinary && !wasmUrl && !import.meta.url) {
+        throw new Error(
+            "libktx: import.meta.url is unavailable (e.g. an IIFE bundle), so libktx.wasm cannot be located. " +
+            "Pass wasmUrl or wasmBinary to initializeAsync.");
+    }
     const wasmBinary = providedBinary
         ?? await readWasmBytes(wasmUrl ?? new URL("../libktx.wasm", import.meta.url));
 

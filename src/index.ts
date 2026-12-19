@@ -1,4 +1,12 @@
-// src/index.ts
+/**
+ * @document ../guides/getting-started.md
+ * @document ../guides/compact-formats.md
+ * @document ../guides/cubemaps.md
+ * @document ../guides/texture-arrays.md
+ * @document ../guides/uploading-to-webgl-and-webgpu.md
+ * @packageDocumentation
+ */
+
 export * from "./Ktx2Factory";
 export * from "./IKtx2Factory";
 export * from "./KtxAstcQualityLevel";
@@ -16,8 +24,9 @@ export * from "./KtxTranscodeFlags";
 export * from "./KtxTranscodeFormat";
 export * from "./KtxUastcFlags";
 export * from "./TextureFormatInfo";
-export * from "./IKtxUploadResult";
+export * from "./IKtxWebGLUploadResult";
+export * from "./IKtxWebGPUUploadResult";
 export * from "./VkFormat";
-export * from "./WebGPUTextureLoader";
-export * from "./GPUUploadParams";
+export * from "./IGPUUploadParams";
 export * from "./KtxLevelIndex";
+export * from "./IConvertCompactParams";

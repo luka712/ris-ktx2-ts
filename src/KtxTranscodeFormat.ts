@@ -1,3 +1,5 @@
+import type { KtxErrorCode } from "./KtxErrorCode";
+
 /**
  * Target formats for transcoding a Basis Universal (ETC1S or UASTC) texture.
  *
@@ -5,11 +7,14 @@
  * in the numbering are values libktx does not define.
  *
  * {@link IKtx2Texture.transcodeBasis} currently supports
- * {@link KtxTranscodeFormat.ETC2_RGBA}, {@link KtxTranscodeFormat.BC3_RGBA},
- * {@link KtxTranscodeFormat.BC7_RGBA}, {@link KtxTranscodeFormat.ASTC_4X4_RGBA},
- * and {@link KtxTranscodeFormat.RGBA32}. The members with a `` prefix,
- * {@link KtxTranscodeFormat.BC1_OR_3}, and
- * {@link KtxTranscodeFormat.NO_SELECTION} make it throw.
+ * {@link KtxTranscodeFormat.ETC1_RGB}, {@link KtxTranscodeFormat.ETC2_RGBA},
+ * {@link KtxTranscodeFormat.ETC}, {@link KtxTranscodeFormat.BC1_RGB},
+ * {@link KtxTranscodeFormat.BC3_RGBA}, {@link KtxTranscodeFormat.BC1_OR_3},
+ * {@link KtxTranscodeFormat.BC4_R}, {@link KtxTranscodeFormat.BC5_RG},
+ * {@link KtxTranscodeFormat.BC7_RGBA}, {@link KtxTranscodeFormat.ETC2_EAC_R11},
+ * {@link KtxTranscodeFormat.ETC2_EAC_RG11}, {@link KtxTranscodeFormat.ASTC_4X4_RGBA},
+ * and {@link KtxTranscodeFormat.RGBA32}. Any other member returns
+ * {@link KtxErrorCode.UNSUPPORTED_FEATURE}.
  */
 export enum KtxTranscodeFormat {
     /**
@@ -57,12 +62,14 @@ export enum KtxTranscodeFormat {
     /**
      * Opaque PVRTC1 4bpp RGB. Returns alpha data instead when
      * {@link KtxTranscodeFlags.TRANSCODE_ALPHA_DATA_TO_OPAQUE_FORMATS} is set.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
      */
     PVRTC1_4_RGB = 8,
 
     /**
      * PVRTC1 4bpp RGBA. Useful for simple opacity maps.
      * If the texture has no alpha channel, PVRTC1 4bpp RGB is used instead.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
      */
     PVRTC1_4_RGBA = 9,
 
@@ -90,10 +97,14 @@ export enum KtxTranscodeFormat {
 
     /**
      * Opaque PVRTC2 4bpp RGB. Supports arbitrary dimensions, unlike PVRTC1.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
      */
     PVRTC2_4_RGB = 18,
 
-    /** PVRTC2 4bpp RGBA. Premultiplied alpha is recommended. */
+    /**
+     * PVRTC2 4bpp RGBA. Premultiplied alpha is recommended.
+     * Legacy: PVRTC is superseded by ASTC. Prefer ASTC for new content.
+     */
     PVRTC2_4_RGBA = 19,
 
     /**

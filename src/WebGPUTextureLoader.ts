@@ -1,7 +1,7 @@
 import type { IKtx2Texture } from "./IKtx2Texture";
 import { TextureFormatInfo } from "./TextureFormatInfo";
 import { VkFormat } from "./VkFormat";
-import type { GPUUploadParams } from "./GPUUploadParams";
+import type { IGPUUploadParams } from "./IGPUUploadParams";
 
 /** `GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST`. */
 const DEFAULT_USAGE = 0x04 | 0x02;
@@ -17,12 +17,16 @@ const COPY_DST = 0x02;
  * for example after {@link IKtx2Texture.transcodeBasis} or
  * {@link IKtx2Texture.compressAstc}.
  *
- * Supported formats: `R8G8B8A8_UNORM`/`_SRGB`, `B8G8R8A8_UNORM`/`_SRGB`,
- * BC3, BC7, ETC2 RGBA, and every 2D ASTC block size (UNORM and sRGB).
+ * Supported formats: `R8_UNORM`/`_SNORM`/`_UINT`/`_SINT`,
+ * `R8G8_UNORM`/`_SNORM`/`_UINT`/`_SINT`, `R8G8B8A8_UNORM`/`_SRGB`,
+ * `B8G8R8A8_UNORM`/`_SRGB`, `A8B8G8R8_UNORM_PACK32`/`_SRGB_PACK32`,
+ * BC1, BC2, BC3, BC4, BC5, BC7, ETC2 RGB, ETC2 RGB A1, ETC2 RGBA, EAC R11, EAC RG11,
+ * and every 2D ASTC block size (UNORM and sRGB).
+ * 3-byte `R8G8B8_*` and `B8G8R8_*` formats throw, because WebGPU has none.
  *
  * Request the features your formats need when you create the device:
- * `texture-compression-bc` for BC3 and BC7, `texture-compression-etc2`
- * for ETC2, and `texture-compression-astc` for ASTC.
+ * `texture-compression-bc` for BC1, BC2, BC3, BC4, BC5 and BC7, `texture-compression-etc2`
+ * for ETC2 and EAC R11/RG11, and `texture-compression-astc` for ASTC.
  *
  * @example
  * ```ts
@@ -31,21 +35,51 @@ const COPY_DST = 0x02;
  * const gpuTexture = WebGPUTextureLoader.load(device, texture);
  * texture.delete();
  * ```
+ *
+ * @internal Use {@link IKtx2Texture.gpuUpload} instead.
  */
 export class WebGPUTextureLoader {
 
     /** WebGPU format for each supported `VkFormat`. */
     private static readonly _formatMap: Partial<Record<VkFormat, GPUTextureFormat>> = {
+        [VkFormat.R8_UNORM]: "r8unorm",
+        [VkFormat.R8_SNORM]: "r8snorm",
+        [VkFormat.R8_UINT]: "r8uint",
+        [VkFormat.R8_SINT]: "r8sint",
+        [VkFormat.R8G8_UNORM]: "rg8unorm",
+        [VkFormat.R8G8_SNORM]: "rg8snorm",
+        [VkFormat.R8G8_UINT]: "rg8uint",
+        [VkFormat.R8G8_SINT]: "rg8sint",
         [VkFormat.R8G8B8A8_UNORM]: "rgba8unorm",
         [VkFormat.R8G8B8A8_SRGB]: "rgba8unorm-srgb",
         [VkFormat.B8G8R8A8_UNORM]: "bgra8unorm",
         [VkFormat.B8G8R8A8_SRGB]: "bgra8unorm-srgb",
+        [VkFormat.A8B8G8R8_UNORM_PACK32]: "rgba8unorm",
+        [VkFormat.A8B8G8R8_SRGB_PACK32]: "rgba8unorm-srgb",
+        [VkFormat.BC1_RGB_UNORM_BLOCK]: "bc1-rgba-unorm",
+        [VkFormat.BC1_RGB_SRGB_BLOCK]: "bc1-rgba-unorm-srgb",
+        [VkFormat.BC1_RGBA_UNORM_BLOCK]: "bc1-rgba-unorm",
+        [VkFormat.BC1_RGBA_SRGB_BLOCK]: "bc1-rgba-unorm-srgb",
+        [VkFormat.BC2_UNORM_BLOCK]: "bc2-rgba-unorm",
+        [VkFormat.BC2_SRGB_BLOCK]: "bc2-rgba-unorm-srgb",
         [VkFormat.BC3_UNORM_BLOCK]: "bc3-rgba-unorm",
         [VkFormat.BC3_SRGB_BLOCK]: "bc3-rgba-unorm-srgb",
+        [VkFormat.BC4_UNORM_BLOCK]: "bc4-r-unorm",
+        [VkFormat.BC4_SNORM_BLOCK]: "bc4-r-snorm",
+        [VkFormat.BC5_UNORM_BLOCK]: "bc5-rg-unorm",
+        [VkFormat.BC5_SNORM_BLOCK]: "bc5-rg-snorm",
         [VkFormat.BC7_UNORM_BLOCK]: "bc7-rgba-unorm",
         [VkFormat.BC7_SRGB_BLOCK]: "bc7-rgba-unorm-srgb",
+        [VkFormat.ETC2_R8G8B8_UNORM_BLOCK]: "etc2-rgb8unorm",
+        [VkFormat.ETC2_R8G8B8_SRGB_BLOCK]: "etc2-rgb8unorm-srgb",
+        [VkFormat.ETC2_R8G8B8A1_UNORM_BLOCK]: "etc2-rgb8a1unorm",
+        [VkFormat.ETC2_R8G8B8A1_SRGB_BLOCK]: "etc2-rgb8a1unorm-srgb",
         [VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK]: "etc2-rgba8unorm",
         [VkFormat.ETC2_R8G8B8A8_SRGB_BLOCK]: "etc2-rgba8unorm-srgb",
+        [VkFormat.EAC_R11_UNORM_BLOCK]: "eac-r11unorm",
+        [VkFormat.EAC_R11_SNORM_BLOCK]: "eac-r11snorm",
+        [VkFormat.EAC_R11G11_UNORM_BLOCK]: "eac-rg11unorm",
+        [VkFormat.EAC_R11G11_SNORM_BLOCK]: "eac-rg11snorm",
         [VkFormat.ASTC_4X4_UNORM_BLOCK]: "astc-4x4-unorm",
         [VkFormat.ASTC_4X4_SRGB_BLOCK]: "astc-4x4-unorm-srgb",
         [VkFormat.ASTC_5X4_UNORM_BLOCK]: "astc-5x4-unorm",
@@ -91,7 +125,7 @@ export class WebGPUTextureLoader {
      * data, its format has no WebGPU equivalent here, or the size of a
      * block-compressed texture is not a multiple of its block size.
      */
-    public static load(gpu: GPUDevice | null | undefined, ktx: IKtx2Texture, params: GPUUploadParams = {}): GPUTexture {
+    public static load(gpu: GPUDevice | null | undefined, ktx: IKtx2Texture, params: IGPUUploadParams = {}): GPUTexture {
         const device = WebGPUTextureLoader._validate(gpu, ktx);
 
         // If the texture is a cubemap, load it as a cubemap.
@@ -121,7 +155,7 @@ export class WebGPUTextureLoader {
         return gpu;
     }
 
-    private static _loadTexture2D(gpu: GPUDevice, ktx: IKtx2Texture, params: GPUUploadParams): GPUTexture {
+    private static _loadTexture2D(gpu: GPUDevice, ktx: IKtx2Texture, params: IGPUUploadParams): GPUTexture {
         const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
 
         const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);
@@ -166,7 +200,7 @@ export class WebGPUTextureLoader {
         return texture;
     }
 
-    private static _loadTexture2DArray(gpu: GPUDevice, ktx: IKtx2Texture, params: GPUUploadParams): GPUTexture {
+    private static _loadTexture2DArray(gpu: GPUDevice, ktx: IKtx2Texture, params: IGPUUploadParams): GPUTexture {
         const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
 
         const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);
@@ -214,7 +248,7 @@ export class WebGPUTextureLoader {
         return texture;
     }
 
-    private static _loadTextureCube(gpu: GPUDevice, ktx: IKtx2Texture, params: GPUUploadParams): GPUTexture {
+    private static _loadTextureCube(gpu: GPUDevice, ktx: IKtx2Texture, params: IGPUUploadParams): GPUTexture {
         const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
 
         const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);
@@ -272,10 +306,17 @@ export class WebGPUTextureLoader {
      */
     private static _toGPUTextureFormat(vkFormat: VkFormat): GPUTextureFormat {
         const format = WebGPUTextureLoader._formatMap[vkFormat];
+        if (!format && WebGPUTextureLoader._isRgb8(vkFormat)) {
+            throw new Error(`WebGPUTextureLoader: VkFormat ${VkFormat[vkFormat]} has no WebGPU format because WebGPU has no 3-byte RGB formats. Use an RGBA format instead.`);
+        }
         if (!format) {
             throw new Error(`WebGPUTextureLoader: VkFormat ${VkFormat[vkFormat] ?? vkFormat} has no WebGPU format.`);
         }
         return format;
     }
-}
 
+    /** Whether `vkFormat` is a 3-byte `R8G8B8_*` or `B8G8R8_*` format. */
+    private static _isRgb8(vkFormat: VkFormat): boolean {
+        return vkFormat >= VkFormat.R8G8B8_UNORM && vkFormat <= VkFormat.B8G8R8_SRGB;
+    }
+}

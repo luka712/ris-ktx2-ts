@@ -29,13 +29,17 @@ export class Mapper {
      * `R8G8B8A8_SRGB` are supported; other formats throw.
      */
     public static mapVkFormat(ktxLib: any, vkFormat: VkFormat) {
-        if(vkFormat === VkFormat.R8G8B8A8_UNORM) {
+        if (vkFormat === VkFormat.R8G8B8A8_UNORM) {
             return ktxLib.VkFormat.R8G8B8A8_UNORM;
-        }
-        else if(vkFormat === VkFormat.R8G8B8A8_SRGB) {
+        } else if (vkFormat === VkFormat.R8G8B8A8_SRGB) {
             return ktxLib.VkFormat.R8G8B8A8_SRGB;
-        }
-        else {
+        } else if (vkFormat === VkFormat.R5G6B5_UNORM_PACK16) {
+            return ktxLib.VkFormat.R5G6B5_UNORM_PACK16;
+        } else if (vkFormat === VkFormat.R5G5B5A1_UNORM_PACK16) {
+            return ktxLib.VkFormat.R5G5B5A1_UNORM_PACK16;
+        } else if (vkFormat == VkFormat.R4G4B4A4_UNORM_PACK16) {
+            return ktxLib.VkFormat.R4G4B4A4_UNORM_PACK16;
+        } else {
             throw new Error(`Unsupported VkFormat: ${VkFormat[vkFormat] ?? vkFormat}`);
         }
     }
@@ -46,25 +50,25 @@ export class Mapper {
      * libktx returns an Embind enum value (an object with a numeric `value`).
      * Plain numbers are accepted too. The numeric values match
      * `ktx_error_code_e`, so every known code maps to the member with the same
-     * value. Unknown values throw.
+     * value. Unknown values are logged and reported as
+     * {@link KtxErrorCode.INVALID_OPERATION}.
      */
     public static mapErrorCodeFromKtxLib(errorCode: any): KtxErrorCode {
         const code = typeof errorCode === "number" ? errorCode : errorCode?.value;
         if (typeof code === "number" && KtxErrorCode[code] !== undefined) {
             return code as KtxErrorCode;
         }
-        throw new Error(`libktx returned an unknown error code: ${String(code)}`);
+        console.error(`libktx returned an unknown error code: ${String(code)}`);
+        return KtxErrorCode.INVALID_OPERATION;
     }
 
     /** Maps a {@link KtxCreateStorage} to the libktx value. */
     public static mapStorage(ktxLib: any, storage: KtxCreateStorage) {
-        if(storage == KtxCreateStorage.ALLOC_STORAGE) {
+        if (storage == KtxCreateStorage.ALLOC_STORAGE) {
             return ktxLib.TextureCreateStorageEnum.ALLOC_STORAGE
-        }
-        else if(storage == KtxCreateStorage.NO_STORAGE) {
+        } else if (storage == KtxCreateStorage.NO_STORAGE) {
             return ktxLib.TextureCreateStorageEnum.NO_STORAGE;
-        }
-        else {
+        } else {
             throw new Error(`Unsupported KtxCreateStorage: ${storage}`);
         }
     }
@@ -74,13 +78,14 @@ export class Mapper {
      *
      * The binding reads the flags as a plain unsigned integer. Passing its
      * `TranscodeFlags` Embind enum object is read as `0`, so a number is passed.
-     * Throws for bits libktx does not define.
+     * Bits libktx does not define are logged and reported as `undefined`.
      */
-    public static mapTranscodeFlags(flags: KtxTranscodeFlags): number {
+    public static mapTranscodeFlags(flags: KtxTranscodeFlags): number | undefined {
         const value = (flags ?? KtxTranscodeFlags.NONE) >>> 0;
         const unknown = value & ~KNOWN_TRANSCODE_FLAGS;
         if (unknown !== 0) {
-            throw new Error(`Unsupported transcodeFlags bits: 0x${unknown.toString(16)}`);
+            console.error(`Unsupported transcodeFlags bits: 0x${unknown.toString(16)}`);
+            return undefined;
         }
         return value;
     }
@@ -95,7 +100,8 @@ export class Mapper {
      */
     public static mapUastcFlags(ktxLib: any, flags: KtxUastcFlags): any {
         if (!Number.isInteger(flags) || flags < 0) {
-            throw new Error(`Invalid uastcFlags: ${flags}`);
+            console.error(`Invalid uastcFlags: ${flags}`);
+            return undefined;
         }
         const members = ktxLib.pack_uastc_flag_bits;
         if (members) {
@@ -112,13 +118,15 @@ export class Mapper {
     /**
      * Maps an input swizzle such as `["r", "r", "r", "g"]` to the 4-character
      * string the libktx `basisParams.inputSwizzle` field expects.
-     * Throws unless there are exactly four entries from `r`, `g`, `b`, `a`, `0`, `1`.
+     * Logs and returns `undefined` unless there are exactly four entries from
+     * `r`, `g`, `b`, `a`, `0`, `1`.
      */
-    public static mapInputSwizzle(swizzle: string[]): string {
+    public static mapInputSwizzle(swizzle: string[]): string | undefined {
         if (!Array.isArray(swizzle) || swizzle.length !== 4 || !swizzle.every(c => SWIZZLE_CHANNELS.has(c))) {
-            throw new Error(
+            console.error(
                 `Invalid inputSwizzle ${JSON.stringify(swizzle)}: expected four entries, each one of "r", "g", "b", "a", "0", "1".`,
             );
+            return undefined;
         }
         return swizzle.join("");
     }
@@ -126,7 +134,7 @@ export class Mapper {
     /**
      * Maps an {@link KtxAstcQualityLevel} to the libktx
      * `pack_astc_quality_levels` Embind enum member of the same name.
-     * Throws for unknown values.
+     * Logs and returns `undefined` for unknown values.
      */
     public static mapAstcQuality(ktxLib: any, quality: KtxAstcQualityLevel): any {
         return Mapper.mapEmbindEnumByName(ktxLib.pack_astc_quality_levels, KtxAstcQualityLevel, quality, "qualityLevel");
@@ -135,7 +143,7 @@ export class Mapper {
     /**
      * Maps a {@link KtxAstcBlockDimension} to the libktx
      * `pack_astc_block_dimension` Embind enum member of the same name.
-     * Throws for unknown values.
+     * Logs and returns `undefined` for unknown values.
      */
     public static mapAstcBlockDimension(ktxLib: any, dimension: KtxAstcBlockDimension): any {
         return Mapper.mapEmbindEnumByName(ktxLib.pack_astc_block_dimension, KtxAstcBlockDimension, dimension, "blockDimension");
@@ -144,7 +152,7 @@ export class Mapper {
     /**
      * Maps a {@link KtxAstcEncoderMode} to the libktx
      * `pack_astc_encoder_mode` Embind enum member of the same name.
-     * Throws for unknown values.
+     * Logs and returns `undefined` for unknown values.
      */
     public static mapAstcEncoderMode(ktxLib: any, mode: KtxAstcEncoderMode): any {
         return Mapper.mapEmbindEnumByName(ktxLib.pack_astc_encoder_mode, KtxAstcEncoderMode, mode, "mode");
@@ -159,7 +167,8 @@ export class Mapper {
         const key = typeof value === "number" ? tsEnum[value] : (Object.values(tsEnum).includes(value) ? value : undefined);
         const member = typeof key === "string" && members ? members[key] : undefined;
         if (member === undefined) {
-            throw new Error(`Unsupported ${field}: ${String(value)}`);
+            console.error(`Unsupported ${field}: ${String(value)}`);
+            return undefined;
         }
         return member;
     }
