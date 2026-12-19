@@ -279,6 +279,10 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for branches, versioning, and releases.
 * HDR textures
 * 3D ASTC block sizes
 
+## Support
+
+If you find this library useful, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/lerkapic).
+
 ## License
 
 MIT © 2026 Luka Erkapic.
