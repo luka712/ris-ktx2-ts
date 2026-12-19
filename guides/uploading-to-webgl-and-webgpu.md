@@ -39,10 +39,14 @@ if (texture.needsTranscoding) {
     texture.transcodeBasis(KtxTranscodeFormat.BC7_RGBA, KtxTranscodeFlags.NONE);
 }
 
-const gpuTexture = texture.gpuUpload();
+const result = texture.gpuUpload();
+if (result.error !== 0) throw new Error(`gpuUpload failed: ${result.error}`);
+
+// result.target is "2d", "2d-array", or "cube".
+const gpuTexture = result.object!;
 texture.delete();
 ```
 
-`WebGPUTextureLoader.load(device, texture)` does the same without passing the device to `initializeAsync`. Both upload every mip level of 2D textures, 2D arrays, and cubemaps. Cubemap arrays are not supported.
+It uploads every mip level of 2D textures, 2D arrays, and cubemaps. Cubemap arrays are not supported.
 
 To set the texture usage, pass `{ textureUsage }`. The default is `TEXTURE_BINDING | COPY_DST`.

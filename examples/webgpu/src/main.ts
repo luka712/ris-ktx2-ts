@@ -50,7 +50,9 @@ const target = device.features.has("texture-compression-bc") ? {name: "BC7", for
     : {name: "RGBA32", format: KtxTranscodeFormat.RGBA32};
 const loaded = factory.createFromBuffer(ktx2Bytes);
 check(loaded.transcodeBasis(target.format, KtxTranscodeFlags.NONE), "transcodeBasis");
-const basisTexture = loaded.gpuUpload();
+const basisUpload = loaded.gpuUpload();
+if (basisUpload.error || !basisUpload.object) throw new Error(`gpuUpload failed: ${basisUpload.error}`);
+const basisTexture = basisUpload.object;
 drawTexture(device, "#basis", basisTexture);
 loaded.delete();
 setText("#basis-info", `UASTC KTX2: ${kb(ktx2Bytes.byteLength)}, transcoded to ${target.name}.`);
@@ -74,7 +76,9 @@ if (!astcSupported) {
     check(astc.decodeAstc(), "decodeAstc");
     astcInfo += " (ASTC not supported on this GPU, shown decoded to RGBA).";
 }
-const astcTexture = astc.gpuUpload();
+const astcUpload = astc.gpuUpload();
+if (astcUpload.error || !astcUpload.object) throw new Error(`gpuUpload failed: ${astcUpload.error}`);
+const astcTexture = astcUpload.object;
 drawTexture(device, "#astc", astcTexture);
 astc.delete();
 setText("#astc-info", astcInfo);
@@ -96,7 +100,9 @@ const array = factory.create({
 });
 LAYER_TINTS.forEach((rgb, layer) => check(array.setImageFromMemory(0, layer, 0, tint(pixels.data, rgb)), "setImageFromMemory"));
 // gpuUpload creates a texture with one array layer per KTX layer.
-const arrayTexture = array.gpuUpload();
+const arrayUpload = array.gpuUpload();
+if (arrayUpload.error || !arrayUpload.object) throw new Error(`gpuUpload failed: ${arrayUpload.error}`);
+const arrayTexture = arrayUpload.object;
 drawTextureArray(device, "#array", arrayTexture);
 setText("#array-info", `2D array: ${array.numLayers} layers, RGBA8 ${kb(array.dataSize)}.`);
 setTexInfo("#array-tex-info", {

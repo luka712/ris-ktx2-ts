@@ -5,10 +5,10 @@ Browser TypeScript library for loading, creating, encoding, and transcoding KTX2
 ## Features
 
 * Load `.ktx2` files from a URL, a `File`, or bytes in memory
-* Create 2D, 2D array, and cubemap RGBA8 textures
+* Create 2D, 2D array, and cubemap RGBA8 textures, and convert them to 16-bit packed formats
 * Encode to Basis Universal (ETC1S and UASTC) or ASTC
-* Transcode Basis Universal to BC7, BC5, BC4, BC3, BC1, ETC2 RGBA, ETC1, EAC R11, EAC RG11, ASTC 4×4, or RGBA32
-* Upload uncompressed R, RG, RGB and RGBA, BC1, BC2, BC3, BC4, BC5, BC7, ETC2, EAC, and ASTC textures to WebGL and WebGPU (3-byte RGB is WebGL only)
+* Transcode Basis Universal to BCn, ETC/EAC, ASTC 4×4, or uncompressed formats (RGBA32 and 16-bit packed)
+* Upload uncompressed and block-compressed (BCn, ETC2/EAC, ASTC) textures to WebGL and WebGPU
 * Write KTX2 files to memory, with optional zlib or Zstandard supercompression
 
 ## Install
@@ -57,7 +57,7 @@ texture.delete();
 
 `loadAsync` also accepts a `File`, and `createFromBuffer` takes the bytes of a KTX2 file as any `ArrayBufferView`. Both throw if the fetch fails or the data is not a readable KTX file.
 
-Supported transcode targets are `BC7_RGBA`, `BC5_RG`, `BC4_R`, `BC3_RGBA`, `BC1_RGB`, `ETC2_RGBA`, `ETC1_RGB`, `ETC2_EAC_R11`, `ETC2_EAC_RG11`, `ASTC_4X4_RGBA`, and `RGBA32`, plus `ETC` and `BC1_OR_3`, which pick the RGB or RGBA format depending on whether the texture has alpha. Other `KtxTranscodeFormat` values throw for now but will be supported in future releases.
+Supported transcode targets cover BCn, ETC/EAC, ASTC 4×4, and uncompressed RGBA32 and 16-bit packed formats, plus `ETC` and `BC1_OR_3`, which pick the RGB or RGBA format depending on whether the texture has alpha. See `KtxTranscodeFormat` for the full list. Other values return `KtxErrorCode.UNSUPPORTED_FEATURE` for now.
 
 ### Create and encode a texture
 
@@ -118,11 +118,20 @@ gl.bindTexture(result.target, result.object!);
 gl.texParameteri(result.target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 ```
 
+## Guides
+
+- [Getting started](guides/getting-started.md)
+- [Texture arrays](guides/texture-arrays.md): create a 2D array KTX2 from per-layer pixels
+- [Compact formats](guides/compact-formats.md): create RGBA4444, RGB565, or RGB5_A1 KTX2 files
+- [Cubemaps](guides/cubemaps.md)
+- [Uploading to WebGL and WebGPU](guides/uploading-to-webgl-and-webgpu.md)
+
 ## Examples
 
 Two minimal Vite pages encode a PNG to KTX2, then load, transcode and draw the result:
 
 - [`examples/webgl`](examples/webgl/README.md) draws with WebGL2 using `glUpload`. Run it with `npm run example:webgl`.
+- [`examples/webgl-compact-format`](examples/webgl-compact-format/README.md) converts RGBA8 to RGBA4, RGB565, and RGB5_A1, then draws each with `glUpload`. Run it with `npm run example:webgl-compact-format`.
 - [`examples/webgpu`](examples/webgpu/README.md) draws with WebGPU using `gpuUpload`. Run it with `npm run example:webgpu`.
 
 [`examples/webgl-skybox`](examples/webgl-skybox/README.md) creates a KTX2 cubemap from six skybox faces and draws it with WebGL2. Run it with `npm run example:webgl-skybox`.
@@ -138,16 +147,17 @@ Everything is imported from `ris-ktx2`:
 
 * `Ktx2Factory` loads the WebAssembly module and creates or loads textures. It implements `IKtx2Factory`.
 * `IKtx2Texture` is the texture type every factory method returns. Code against this interface. The concrete class is internal.
-* `IKtxBasisParams`, `IKtxAstcParams`, and `IKtxTextureCreateInfo` are the options for `compressBasis`, `compressAstc`, and `create`.
+* `IKtxBasisParams`, `IKtxAstcParams`, `IKtxTextureCreateInfo`, and `IConvertCompactParams` are the options for `compressBasis`, `compressAstc`, `create`, and `convertCompact`.
 * `VkFormat`, `KtxTranscodeFormat`, `KtxTranscodeFlags`, `KtxErrorCode`, `KtxCreateStorage`, `KtxUastcFlags`, `KtxAstcBlockDimension`, `KtxAstcQualityLevel`, and `KtxAstcEncoderMode` are the enumerations you pass to these methods.
-* `texture.glUpload()` creates a WebGL texture in the context passed to `initializeAsync` and returns an `IKtxUploadResult` (`error` is `0` on success).
+* `texture.glUpload()` creates a WebGL texture in the context passed to `initializeAsync` and returns an `IKtxWebGLUploadResult` (`error` is `0` on success).
+* `texture.gpuUpload()` creates a WebGPU texture on the device passed to `initializeAsync` and returns an `IKtxWebGPUUploadResult` (`object` is the `GPUTexture`).
 * `texture.getTextureFormatInfo(texture.vkFormat)` returns a `TextureFormatInfo` with the block size and bytes per block, which you need for WebGL and WebGPU uploads (for example `bytesPerRow`).
 
 Things to know:
 
 * Call `delete()` on every texture when you are done with it. Textures live in WebAssembly memory and are not garbage collected.
 * `getImage` and `writeToMemory` return views into WebAssembly memory. Copy them with `slice()` before you keep them or delete the texture.
-* Methods that return `KtxErrorCode` return the libktx result. Compare it with `KtxErrorCode.SUCCESS`.
+* Methods that return `KtxErrorCode` return the libktx result. Compare it with `KtxErrorCode.SUCCESS`. They do not throw; invalid arguments are logged with `console.error` and returned as a `KtxErrorCode`.
 * `getImage` throws while `needsTranscoding` is `true`. Call `transcodeBasis` first.
 * `width`, `height`, `dataSize`, and `vkFormat` always describe the current data, including after `compressBasis`, `compressAstc`, and `transcodeBasis`.
 

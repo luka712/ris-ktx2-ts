@@ -131,6 +131,9 @@ describe("getLevelSize with the real libktx wasm", () => {
             [KtxTranscodeFormat.BC1_RGB, [VkFormat.BC1_RGB_UNORM_BLOCK]],
             [KtxTranscodeFormat.ETC, [VkFormat.ETC2_R8G8B8_UNORM_BLOCK, VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK]],
             [KtxTranscodeFormat.BC1_OR_3, [VkFormat.BC1_RGB_UNORM_BLOCK, VkFormat.BC3_UNORM_BLOCK]],
+            [KtxTranscodeFormat.RGB565, [VkFormat.R5G6B5_UNORM_PACK16]],
+            [KtxTranscodeFormat.BGR565, [VkFormat.B5G6R5_UNORM_PACK16]],
+            [KtxTranscodeFormat.RGBA4444, [VkFormat.R4G4B4A4_UNORM_PACK16]],
         ];
         for (const [target, expected] of cases) {
             const texture = factory.create({baseWidth: 16, baseHeight: 16, vkFormat: VkFormat.R8G8B8A8_UNORM});

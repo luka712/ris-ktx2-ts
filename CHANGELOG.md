@@ -5,14 +5,20 @@
 ### Breaking changes
 - `TextureFormatInfo` format methods are renamed to camelCase, for example `astc4x4x3rgba` is now `astc4x4x3Rgba`.
 - `TextureFormatInfo.rgba32` is renamed to `rgba8`.
+- The `TextureFormatInfo` constructor takes a `channels` argument.
+- Methods that return `KtxErrorCode` no longer throw. Invalid arguments and unknown libktx results are logged with `console.error` and returned as a `KtxErrorCode`.
+- `IKtxUploadResult` is renamed to `IKtxWebGLUploadResult`.
+- `gpuUpload` returns an `IKtxWebGPUUploadResult`. The created `GPUTexture` is `result.object`.
+- `GPUUploadParams` is renamed to `IGPUUploadParams`.
+- `WebGPUTextureLoader` is no longer exported. Use `texture.gpuUpload` instead.
 
 ### Added
-- `TextureFormatInfo` PVRTC layouts: `pvrtc1Rgb2Bpp`, `pvrtc1Rgb4Bpp`, `pvrtc1Rgba2Bpp`, `pvrtc2Rgba2Bpp`.
-- `TextureFormatInfo.rgb8` for 3-byte RGB and BGR formats.
-- `transcodeBasis` now supports `ETC1_RGB`, `BC1_RGB`, `ETC`, `BC1_OR_3`, `BC4_R`, `BC5_RG`, `ETC2_EAC_R11` and `ETC2_EAC_RG11`.
-- `WebGPUTextureLoader` now supports R8, R8G8, BC1, BC2, BC4, BC5, ETC2 RGB, ETC2 RGB A1, EAC R11 and EAC RG11.
-- `TextureFormatInfo.fromVkFormat` now supports `R8`, `R8G8`, `R8G8B8`, `B8G8R8`, BC1, BC2, BC4, BC5, ETC2 RGB, ETC2 RGB A1, EAC R11, EAC RG11 and PVRTC formats.
-- `TextureFormatInfo.bc4`, `TextureFormatInfo.bc5`, `TextureFormatInfo.r8`, `TextureFormatInfo.rg8`, `TextureFormatInfo.eacR11` and `TextureFormatInfo.eacRg11` layouts.
+- `transcodeBasis` supports more targets: BC1, BC4, BC5, ETC1, EAC R11/RG11, `ETC`, `BC1_OR_3`, and the 16-bit packed `RGB565`, `BGR565` and `RGBA4444`.
+- `glUpload` and `gpuUpload` support R8, R8G8, BC1, BC2, BC4, BC5, ETC2 RGB, ETC2 RGB A1 and EAC.
+- `convertCompact` converts RGBA8 textures to the 16-bit packed RGBA4444, RGB565 and RGB5A1 formats.
+- `TextureFormatInfo.channels`, the number of channels per pixel.
+- `TextureFormatInfo` layouts and `fromVkFormat` support for the new formats: 8-bit R, RG and RGB, BCn, ETC2/EAC, 16-bit packed and PVRTC.
+- Guides for texture arrays and compact formats.
 
 ### Changed
 - A Content Security Policy no longer needs `'unsafe-eval'`; `'wasm-unsafe-eval'` is enough.

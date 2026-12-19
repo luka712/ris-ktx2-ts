@@ -12,12 +12,15 @@ import type { IKtxAstcParams } from "./IKtxAstcParams";
 import { KtxAstcQualityLevel } from "./KtxAstcQualityLevel";
 import { KtxAstcEncoderMode } from "./KtxAstcEncoderMode";
 import { KtxAstcBlockDimension } from "./KtxAstcBlockDimension";
-import type { IKtxUploadResult } from "./IKtxUploadResult";
-import type { GPUUploadParams } from "./GPUUploadParams";
+import type { IKtxWebGLUploadResult } from "./IKtxWebGLUploadResult";
+import type { IKtxWebGPUUploadResult } from "./IKtxWebGPUUploadResult";
+import type { IGPUUploadParams } from "./IGPUUploadParams";
 import { WebGPUTextureLoader } from "./WebGPUTextureLoader";
 import { KtxSupercompressionScheme } from "./KtxSupercompressionScheme";
 import type { KtxDFTransfer } from "./KtxDFTransfer";
 import type {IKtxLevelIndex} from "./KtxLevelIndex";
+import type {IConvertCompactParams} from "./IConvertCompactParams";
+import {CompactConverter} from "./CompactConverter";
 
 // KTX2 header byte offsets for fields libktx's Embind texture does not expose.
 const TYPE_SIZE_OFFSET = 16;
@@ -91,7 +94,7 @@ export class Ktx2Texture implements IKtx2Texture {
     private readonly _ktxLib: any;
 
     // @ts-ignore
-    private readonly _ktxTexture: any;
+    private _ktxTexture: any;
 
     private _numLevels = 0;
 
@@ -350,8 +353,8 @@ export class Ktx2Texture implements IKtx2Texture {
 
     /** @inheritDoc */
     public compressAstc(astcParams: IKtxAstcParams = {}): KtxErrorCode {
-        // Validate and map before allocating the Embind object, so a throw
-        // does not leak it.
+        // Validate and map before allocating the Embind object, so a failed
+        // map does not leak it.
         const blockDimension = Mapper.mapAstcBlockDimension(
             this._ktxLib, astcParams.blockDimension ?? KtxAstcBlockDimension.D4x4);
         const mode = Mapper.mapAstcEncoderMode(
@@ -361,6 +364,10 @@ export class Ktx2Texture implements IKtx2Texture {
         const inputSwizzle = astcParams.inputSwizzle !== undefined
             ? Mapper.mapInputSwizzle(astcParams.inputSwizzle)
             : undefined;
+        if (blockDimension === undefined || mode === undefined || qualityLevel === undefined
+            || (astcParams.inputSwizzle !== undefined && inputSwizzle === undefined)) {
+            return KtxErrorCode.INVALID_VALUE;
+        }
 
         const ktxAstcParams = new this._ktxLib.astcParams();
         try {
@@ -383,8 +390,7 @@ export class Ktx2Texture implements IKtx2Texture {
             ktxAstcParams.mode = mode;
             ktxAstcParams.qualityLevel = qualityLevel;
 
-            const errorCode = this._ktxTexture.compressAstc(ktxAstcParams);
-            return Mapper.mapErrorCodeFromKtxLib(errorCode);
+            return Mapper.mapErrorCodeFromKtxLib(this._ktxTexture.compressAstc(ktxAstcParams));
         } finally {
             // astcParams is an Embind object and must be freed explicitly.
             ktxAstcParams.delete?.();
@@ -393,8 +399,7 @@ export class Ktx2Texture implements IKtx2Texture {
 
     /** @inheritDoc */
     public decodeAstc(): KtxErrorCode {
-        const errorCode = this._ktxTexture.decodeAstc();
-        return Mapper.mapErrorCodeFromKtxLib(errorCode);
+        return Mapper.mapErrorCodeFromKtxLib(this._ktxTexture.decodeAstc());
     }
 
     /** @inheritDoc */
@@ -446,17 +451,25 @@ export class Ktx2Texture implements IKtx2Texture {
             }
 
             if (basisParams.inputSwizzle !== undefined) {
-                ktxBasisParams.inputSwizzle = Mapper.mapInputSwizzle(basisParams.inputSwizzle);
+                const inputSwizzle = Mapper.mapInputSwizzle(basisParams.inputSwizzle);
+                if (inputSwizzle === undefined) {
+                    return KtxErrorCode.INVALID_VALUE;
+                }
+                ktxBasisParams.inputSwizzle = inputSwizzle;
             }
 
             if (basisParams.uastc === true) {
                 // UASTC: the level comes from uastcFlags. compressionLevel and
                 // qualityLevel are ETC1S-only and are not set.
                 ktxBasisParams.uastc = true;
-                ktxBasisParams.uastcFlags = Mapper.mapUastcFlags(
+                const uastcFlags = Mapper.mapUastcFlags(
                     this._ktxLib,
                     basisParams.uastcFlags ?? KtxUastcFlags.LEVEL_DEFAULT,
                 );
+                if (uastcFlags === undefined) {
+                    return KtxErrorCode.INVALID_VALUE;
+                }
+                ktxBasisParams.uastcFlags = uastcFlags;
                 ktxBasisParams.uastcRDO = basisParams.uastcRDO ?? false;
                 ktxBasisParams.uastcRDOQualityScalar = basisParams.uastcRDOQualityScalar ?? 1;
             } else {
@@ -514,14 +527,23 @@ export class Ktx2Texture implements IKtx2Texture {
             ktxTranscodeFormat = transcodeTarget.EAC_R11;
         } else if (transcodeFormat == KtxTranscodeFormat.ETC2_EAC_RG11) {
             ktxTranscodeFormat = transcodeTarget.EAC_RG11;
+        } else if (transcodeFormat == KtxTranscodeFormat.RGB565) {
+            ktxTranscodeFormat = transcodeTarget.RGB565;
+        } else if (transcodeFormat == KtxTranscodeFormat.BGR565) {
+            ktxTranscodeFormat = transcodeTarget.BGR565;
+        } else if (transcodeFormat == KtxTranscodeFormat.RGBA4444) {
+            ktxTranscodeFormat = transcodeTarget.RGBA4444;
         } else {
-            throw new Error(`Unsupported transcodeFormat: ${KtxTranscodeFormat[transcodeFormat] ?? transcodeFormat}`);
+            console.error(`Unsupported transcodeFormat: ${KtxTranscodeFormat[transcodeFormat] ?? transcodeFormat}`);
+            return KtxErrorCode.UNSUPPORTED_FEATURE;
         }
 
         const ktxTranscodeFlags = Mapper.mapTranscodeFlags(transcodeFlags);
+        if (ktxTranscodeFlags === undefined) {
+            return KtxErrorCode.INVALID_VALUE;
+        }
 
-        const errorCode = this._ktxTexture.transcodeBasis(ktxTranscodeFormat, ktxTranscodeFlags);
-        return Mapper.mapErrorCodeFromKtxLib(errorCode);
+        return Mapper.mapErrorCodeFromKtxLib(this._ktxTexture.transcodeBasis(ktxTranscodeFormat, ktxTranscodeFlags));
     }
 
     /** @inheritDoc */
@@ -534,6 +556,112 @@ export class Ktx2Texture implements IKtx2Texture {
     }
 
     /** @inheritDoc */
+    public convertCompact(compactParams: IConvertCompactParams): KtxErrorCode {
+        const vkFormat = compactParams.vkFormat;
+
+        if (!(vkFormat === VkFormat.R4G4B4A4_UNORM_PACK16
+            || vkFormat === VkFormat.R5G6B5_UNORM_PACK16
+            || vkFormat === VkFormat.R5G5B5A1_UNORM_PACK16)) {
+            console.error(`convertCompact: unsupported VkFormat ${VkFormat[vkFormat] ?? vkFormat}`);
+            return KtxErrorCode.INVALID_VALUE;
+        }
+
+        if (this.needsTranscoding) {
+            console.error("convertCompact: the texture holds Basis Universal data. Call transcodeBasis first.");
+            return KtxErrorCode.INVALID_OPERATION;
+        }
+
+        if (this.vkFormat !== VkFormat.R8G8B8A8_UNORM && this.vkFormat !== VkFormat.R8G8B8A8_SRGB) {
+            console.error(`convertCompact: source format must be RGBA8, got ${VkFormat[this.vkFormat] ?? this.vkFormat}`);
+            return KtxErrorCode.INVALID_OPERATION;
+        }
+
+        let destTexture: any;
+        try {
+            destTexture = this._createNativeTexture(Mapper.mapVkFormat(this._ktxLib, vkFormat));
+        } catch (error) {
+            console.error(`convertCompact: ${errorMessage(error)}`);
+            return KtxErrorCode.INVALID_OPERATION;
+        }
+
+        try {
+            const levels = Math.max(1, this._numLevels);
+            const layers = this._isArray ? Math.max(1, this._numLayers) : 1;
+            const faces = this._isCubemap ? Math.max(1, this._numFaces) : Math.max(1, this._baseDepth);
+
+            for (let level = 0; level < levels; level++) {
+                for (let layer = 0; layer < layers; layer++) {
+                    for (let faceSlice = 0; faceSlice < faces; faceSlice++) {
+                        const data = this.getImage(level, layer, faceSlice);
+                        if (data.byteLength % 4 !== 0) {
+                            throw new Error(`image at level ${level}, layer ${layer}, faceSlice ${faceSlice} is not RGBA8`);
+                        }
+                        const packed = CompactConverter.convert(data, vkFormat);
+                        const errorCode = Mapper.mapErrorCodeFromKtxLib(
+                            destTexture.setImageFromMemory(level, layer, faceSlice, packed),
+                        );
+                        if (errorCode !== KtxErrorCode.SUCCESS) {
+                            destTexture.delete?.();
+                            return errorCode;
+                        }
+                    }
+                }
+            }
+
+            this._copyKeyValuesTo(destTexture);
+
+            const previous = this._ktxTexture;
+            this._ktxTexture = destTexture;
+            this._typeSize = 2;
+            this._supercompressionScheme = KtxSupercompressionScheme.NONE;
+            this._supercompressionGlobalData = new Uint8Array(0);
+            previous.delete?.();
+            return KtxErrorCode.SUCCESS;
+        } catch (error) {
+            destTexture.delete?.();
+            console.error(`convertCompact: ${errorMessage(error)}`);
+            return KtxErrorCode.INVALID_OPERATION;
+        }
+    }
+
+    /**
+     * Creates an empty native texture with the same dimensions as this one
+     * and `vkFormat`.
+     */
+    private _createNativeTexture(vkFormat: unknown): any {
+        const createInfo = new this._ktxLib.textureCreateInfo();
+        try {
+            const is3d = this._baseDepth > 1;
+            createInfo.baseWidth = this.baseWidth;
+            createInfo.baseHeight = this.baseHeight;
+            createInfo.vkFormat = vkFormat;
+            createInfo.baseDepth = is3d ? this._baseDepth : 1;
+            createInfo.numDimensions = is3d ? 3 : 2;
+            createInfo.numLevels = Math.max(1, this._numLevels);
+            createInfo.numLayers = this._isArray ? Math.max(1, this._numLayers) : 1;
+            createInfo.numFaces = this._isCubemap ? Math.max(1, this._numFaces) : 1;
+            createInfo.isArray = this._isArray;
+            createInfo.isCubemap = this._isCubemap;
+            createInfo.generateMipmaps = false;
+            return new this._ktxLib.texture(createInfo, this._ktxLib.TextureCreateStorageEnum.ALLOC_STORAGE);
+        } finally {
+            createInfo.delete?.();
+        }
+    }
+
+    /** Copies live KTX2 metadata from this texture onto `destTexture`. */
+    private _copyKeyValuesTo(destTexture: any): void {
+        const bytes = this.writeToMemory();
+        const keys = Object.keys(this._readKvData(bytes));
+        for (const key of keys) {
+            const value = this.findKeyValueBytes(key);
+            if (value) {
+                destTexture.addKVPairByte(key, value);
+            }
+        }
+    }
+
+    /** @inheritDoc */
     public createCopy(): IKtx2Texture {
         const copy = this._ktxTexture.createCopy();
         return new Ktx2Texture(this._ktxLib, copy, this, this.filePath);
@@ -541,8 +669,7 @@ export class Ktx2Texture implements IKtx2Texture {
 
     /** @inheritDoc */
     public setImageFromMemory(level: number, layer: number, faceSlice: number, imageData: ArrayBufferView): KtxErrorCode {
-        const errorCode = this._ktxTexture.setImageFromMemory(level, layer, faceSlice, imageData);
-        return Mapper.mapErrorCodeFromKtxLib(errorCode);
+        return Mapper.mapErrorCodeFromKtxLib(this._ktxTexture.setImageFromMemory(level, layer, faceSlice, imageData));
     }
 
     /** @inheritDoc */
@@ -569,7 +696,7 @@ export class Ktx2Texture implements IKtx2Texture {
     }
 
     /** @inheritDoc */
-    public glUpload(): IKtxUploadResult {
+    public glUpload(): IKtxWebGLUploadResult {
         if (!this._ktxLib.GL?.currentContext) {
             throw new Error("glUpload: no WebGL context. Pass preinitializedWebGLContext to Ktx2Factory.initializeAsync first.");
         }
@@ -585,14 +712,24 @@ export class Ktx2Texture implements IKtx2Texture {
     }
 
     /** @inheritDoc */
-    public gpuUpload(params: GPUUploadParams = {}): GPUTexture {
+    public gpuUpload(params: IGPUUploadParams = {}): IKtxWebGPUUploadResult {
         if (!Ktx2Texture.gpuDevice) {
             throw new Error("gpuUpload: no GPUDevice. Pass preinitializedGPUDevice to Ktx2Factory.initializeAsync first.");
         }
         if (this.needsTranscoding) {
             throw new Error("gpuUpload: the texture holds Basis Universal data. Call transcodeBasis first.");
         }
-        return WebGPUTextureLoader.load(Ktx2Texture.gpuDevice, this, params);
+        const object = WebGPUTextureLoader.load(Ktx2Texture.gpuDevice, this, params);
+        const target: GPUTextureViewDimension = this.isCubemap
+            ? "cube"
+            : this.numLayers > 1
+                ? "2d-array"
+                : "2d";
+        return {
+            error: 0,
+            object,
+            target,
+        };
     }
 
     /** @inheritDoc */
@@ -634,3 +771,9 @@ export class Ktx2Texture implements IKtx2Texture {
         this._ktxTexture.delete();
     }
 }
+
+function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
+

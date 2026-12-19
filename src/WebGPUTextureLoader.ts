@@ -1,7 +1,7 @@
 import type { IKtx2Texture } from "./IKtx2Texture";
 import { TextureFormatInfo } from "./TextureFormatInfo";
 import { VkFormat } from "./VkFormat";
-import type { GPUUploadParams } from "./GPUUploadParams";
+import type { IGPUUploadParams } from "./IGPUUploadParams";
 
 /** `GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST`. */
 const DEFAULT_USAGE = 0x04 | 0x02;
@@ -35,6 +35,8 @@ const COPY_DST = 0x02;
  * const gpuTexture = WebGPUTextureLoader.load(device, texture);
  * texture.delete();
  * ```
+ *
+ * @internal Use {@link IKtx2Texture.gpuUpload} instead.
  */
 export class WebGPUTextureLoader {
 
@@ -123,7 +125,7 @@ export class WebGPUTextureLoader {
      * data, its format has no WebGPU equivalent here, or the size of a
      * block-compressed texture is not a multiple of its block size.
      */
-    public static load(gpu: GPUDevice | null | undefined, ktx: IKtx2Texture, params: GPUUploadParams = {}): GPUTexture {
+    public static load(gpu: GPUDevice | null | undefined, ktx: IKtx2Texture, params: IGPUUploadParams = {}): GPUTexture {
         const device = WebGPUTextureLoader._validate(gpu, ktx);
 
         // If the texture is a cubemap, load it as a cubemap.
@@ -153,7 +155,7 @@ export class WebGPUTextureLoader {
         return gpu;
     }
 
-    private static _loadTexture2D(gpu: GPUDevice, ktx: IKtx2Texture, params: GPUUploadParams): GPUTexture {
+    private static _loadTexture2D(gpu: GPUDevice, ktx: IKtx2Texture, params: IGPUUploadParams): GPUTexture {
         const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
 
         const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);
@@ -198,7 +200,7 @@ export class WebGPUTextureLoader {
         return texture;
     }
 
-    private static _loadTexture2DArray(gpu: GPUDevice, ktx: IKtx2Texture, params: GPUUploadParams): GPUTexture {
+    private static _loadTexture2DArray(gpu: GPUDevice, ktx: IKtx2Texture, params: IGPUUploadParams): GPUTexture {
         const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
 
         const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);
@@ -246,7 +248,7 @@ export class WebGPUTextureLoader {
         return texture;
     }
 
-    private static _loadTextureCube(gpu: GPUDevice, ktx: IKtx2Texture, params: GPUUploadParams): GPUTexture {
+    private static _loadTextureCube(gpu: GPUDevice, ktx: IKtx2Texture, params: IGPUUploadParams): GPUTexture {
         const format = WebGPUTextureLoader._toGPUTextureFormat(ktx.vkFormat);
 
         const info = TextureFormatInfo.fromVkFormat(ktx.vkFormat);

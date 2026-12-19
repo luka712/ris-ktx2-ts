@@ -1,3 +1,5 @@
+import type { KtxErrorCode } from "./KtxErrorCode";
+
 /**
  * Target formats for transcoding a Basis Universal (ETC1S or UASTC) texture.
  *
@@ -11,7 +13,8 @@
  * {@link KtxTranscodeFormat.BC4_R}, {@link KtxTranscodeFormat.BC5_RG},
  * {@link KtxTranscodeFormat.BC7_RGBA}, {@link KtxTranscodeFormat.ETC2_EAC_R11},
  * {@link KtxTranscodeFormat.ETC2_EAC_RG11}, {@link KtxTranscodeFormat.ASTC_4X4_RGBA},
- * and {@link KtxTranscodeFormat.RGBA32}. Any other member makes it throw.
+ * and {@link KtxTranscodeFormat.RGBA32}. Any other member returns
+ * {@link KtxErrorCode.UNSUPPORTED_FEATURE}.
  */
 export enum KtxTranscodeFormat {
     /**

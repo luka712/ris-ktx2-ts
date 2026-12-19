@@ -2,6 +2,7 @@ import type { KtxAstcBlockDimension } from "./KtxAstcBlockDimension";
 import type { KtxAstcEncoderMode } from "./KtxAstcEncoderMode";
 import type { KtxAstcQualityLevel } from "./KtxAstcQualityLevel";
 import type { IKtx2Texture } from "./IKtx2Texture";
+import type { KtxErrorCode } from "./KtxErrorCode";
 
 /**
  * ASTC texture compression parameters.
@@ -75,7 +76,8 @@ export interface IKtxAstcParams {
      * For example `["r", "r", "r", "g"]` encodes red as grayscale
      * and green as alpha.
      *
-     * Other values make {@link IKtx2Texture.compressAstc} throw.
+     * Other values make {@link IKtx2Texture.compressAstc} return
+     * {@link KtxErrorCode.INVALID_VALUE}.
      * When omitted, the channels are not swizzled.
      *
      * @defaultValue No swizzle.

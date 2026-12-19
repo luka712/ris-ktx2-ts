@@ -31,6 +31,31 @@ describe("TextureFormatInfo", () => {
         expect(info.getAlignedBytesPerRow(65)).toBe(512);
     });
 
+    it.each([
+        ["r8", TextureFormatInfo.r8(), 1],
+        ["rg8", TextureFormatInfo.rg8(), 2],
+        ["rgb8", TextureFormatInfo.rgb8(), 3],
+        ["rgba8", TextureFormatInfo.rgba8(), 4],
+        ["rgba4444", TextureFormatInfo.rgba4444(), 4],
+        ["rgb565", TextureFormatInfo.rgb565(), 3],
+        ["rgb5a1", TextureFormatInfo.rgb5a1(), 4],
+        ["bc1Rgb", TextureFormatInfo.bc1Rgb(), 3],
+        ["bc1Rgba", TextureFormatInfo.bc1Rgba(), 4],
+        ["bc4", TextureFormatInfo.bc4(), 1],
+        ["bc5", TextureFormatInfo.bc5(), 2],
+        ["bc7", TextureFormatInfo.bc7(), 4],
+        ["etc1", TextureFormatInfo.etc1(), 3],
+        ["etc2Rgb", TextureFormatInfo.etc2Rgb(), 3],
+        ["eacR11", TextureFormatInfo.eacR11(), 1],
+        ["eacRg11", TextureFormatInfo.eacRg11(), 2],
+        ["astc4x4Rgba", TextureFormatInfo.astc4x4Rgba(), 4],
+        ["pvrtc1Rgb4Bpp", TextureFormatInfo.pvrtc1Rgb4Bpp(), 3],
+        ["depth24Stencil8", TextureFormatInfo.depth24Stencil8(), 2],
+        ["depth32Float", TextureFormatInfo.depth32Float(), 1],
+    ])("reports %s channels", (_name, info, channels) => {
+        expect(info.channels).toBe(channels);
+    });
+
     it("rounds compressed blocks up to whole blocks", () => {
         const info = TextureFormatInfo.bc7();
 
@@ -54,8 +79,8 @@ describe("TextureFormatInfo", () => {
         expect(TextureFormatInfo.bc3()).toEqual(bc7);
         expect(TextureFormatInfo.etc2Rgba()).toEqual(bc7);
         expect(TextureFormatInfo.astc4x4Rgba()).toEqual(bc7);
-        expect(TextureFormatInfo.depth24Stencil8()).toEqual(TextureFormatInfo.rgba8());
-        expect(TextureFormatInfo.depth32Float()).toEqual(TextureFormatInfo.rgba8());
+        expect(TextureFormatInfo.depth24Stencil8()).toEqual(new TextureFormatInfo(1, 1, 1, 4, 2));
+        expect(TextureFormatInfo.depth32Float()).toEqual(new TextureFormatInfo(1, 1, 1, 4, 1));
     });
 
     it("maps Vulkan formats that share an existing layout", () => {
@@ -100,8 +125,11 @@ describe("TextureFormatInfo", () => {
         expect(TextureFormatInfo.fromVkFormat(VkFormat.BC7_SRGB_BLOCK)).toEqual(TextureFormatInfo.bc7());
         expect(TextureFormatInfo.fromVkFormat(VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK)).toEqual(TextureFormatInfo.etc2Rgba());
         expect(TextureFormatInfo.fromVkFormat(VkFormat.ETC2_R8G8B8A8_SRGB_BLOCK)).toEqual(TextureFormatInfo.etc2Rgba());
-        for (const format of [VkFormat.BC1_RGB_UNORM_BLOCK, VkFormat.BC1_RGB_SRGB_BLOCK, VkFormat.BC1_RGBA_UNORM_BLOCK, VkFormat.BC1_RGBA_SRGB_BLOCK]) {
-            expect(TextureFormatInfo.fromVkFormat(format)).toEqual(TextureFormatInfo.bc1());
+        for (const format of [VkFormat.BC1_RGB_UNORM_BLOCK, VkFormat.BC1_RGB_SRGB_BLOCK]) {
+            expect(TextureFormatInfo.fromVkFormat(format)).toEqual(TextureFormatInfo.bc1Rgb());
+        }
+        for (const format of [VkFormat.BC1_RGBA_UNORM_BLOCK, VkFormat.BC1_RGBA_SRGB_BLOCK]) {
+            expect(TextureFormatInfo.fromVkFormat(format)).toEqual(TextureFormatInfo.bc1Rgba());
         }
         for (const format of [VkFormat.R8G8B8_UNORM, VkFormat.R8G8B8_SRGB, VkFormat.R8G8B8_UINT, VkFormat.B8G8R8_UNORM, VkFormat.B8G8R8_SRGB]) {
             expect(TextureFormatInfo.fromVkFormat(format)).toEqual(TextureFormatInfo.rgb8());
@@ -123,6 +151,16 @@ describe("TextureFormatInfo", () => {
         }
         expect(TextureFormatInfo.r8()).toMatchObject({ blockWidth: 1, blockHeight: 1, blockDepth: 1, bytesPerBlock: 1 });
         expect(TextureFormatInfo.rg8()).toMatchObject({ blockWidth: 1, blockHeight: 1, blockDepth: 1, bytesPerBlock: 2 });
+        expect(TextureFormatInfo.fromVkFormat(VkFormat.R4G4B4A4_UNORM_PACK16)).toEqual(TextureFormatInfo.rgba4444());
+        expect(TextureFormatInfo.fromVkFormat(VkFormat.B4G4R4A4_UNORM_PACK16)).toEqual(TextureFormatInfo.rgba4444());
+        expect(TextureFormatInfo.rgba4444()).toMatchObject({ blockWidth: 1, blockHeight: 1, blockDepth: 1, bytesPerBlock: 2, pixelSize: 2 });
+        expect(TextureFormatInfo.fromVkFormat(VkFormat.R5G6B5_UNORM_PACK16)).toEqual(TextureFormatInfo.rgb565());
+        expect(TextureFormatInfo.fromVkFormat(VkFormat.B5G6R5_UNORM_PACK16)).toEqual(TextureFormatInfo.rgb565());
+        expect(TextureFormatInfo.rgb565()).toMatchObject({ blockWidth: 1, blockHeight: 1, blockDepth: 1, bytesPerBlock: 2, channels: 3 });
+        expect(TextureFormatInfo.fromVkFormat(VkFormat.R5G5B5A1_UNORM_PACK16)).toEqual(TextureFormatInfo.rgb5a1());
+        expect(TextureFormatInfo.fromVkFormat(VkFormat.B5G5R5A1_UNORM_PACK16)).toEqual(TextureFormatInfo.rgb5a1());
+        expect(TextureFormatInfo.fromVkFormat(VkFormat.A1R5G5B5_UNORM_PACK16)).toEqual(TextureFormatInfo.rgb5a1());
+        expect(TextureFormatInfo.rgb5a1()).toMatchObject({ blockWidth: 1, blockHeight: 1, blockDepth: 1, bytesPerBlock: 2, channels: 4 });
         expect(TextureFormatInfo.fromVkFormat(VkFormat.EAC_R11_UNORM_BLOCK)).toEqual(TextureFormatInfo.eacR11());
         expect(TextureFormatInfo.fromVkFormat(VkFormat.EAC_R11_SNORM_BLOCK)).toEqual(TextureFormatInfo.eacR11());
         expect(TextureFormatInfo.fromVkFormat(VkFormat.EAC_R11G11_UNORM_BLOCK)).toEqual(TextureFormatInfo.eacRg11());

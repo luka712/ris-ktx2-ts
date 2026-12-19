@@ -8,7 +8,8 @@
  * {@link IKtx2Texture} methods return the code libktx reported. In
  * practice the libktx WebAssembly build reports most failures as
  * {@link KtxErrorCode.INVALID_OPERATION}. A value that is not a member is
- * thrown as an `Error` that includes the number.
+ * logged with `console.error` and reported as
+ * {@link KtxErrorCode.INVALID_OPERATION}.
  */
 export enum KtxErrorCode {
     /** The operation succeeded. */

@@ -8,11 +8,13 @@ import type { IKtxAstcParams } from "./IKtxAstcParams";
 import type { KtxAstcBlockDimension } from "./KtxAstcBlockDimension";
 import type { KtxAstcQualityLevel } from "./KtxAstcQualityLevel";
 import type { IKtx2Factory } from "./IKtx2Factory";
-import type { IKtxUploadResult } from "./IKtxUploadResult";
+import type { IKtxWebGLUploadResult } from "./IKtxWebGLUploadResult";
+import type { IKtxWebGPUUploadResult } from "./IKtxWebGPUUploadResult";
 import type { KtxSupercompressionScheme } from "./KtxSupercompressionScheme";
 import type { KtxDFTransfer } from "./KtxDFTransfer";
-import type { GPUUploadParams } from "./GPUUploadParams";
+import type { IGPUUploadParams } from "./IGPUUploadParams";
 import type { IKtxLevelIndex } from "./KtxLevelIndex";
+import type {IConvertCompactParams} from "./IConvertCompactParams";
 
 /**
  * A KTX2 texture backed by a native libktx texture.
@@ -22,7 +24,8 @@ import type { IKtxLevelIndex } from "./KtxLevelIndex";
  * {@link IKtx2Texture.delete} when you no longer need it.
  *
  * Methods that return a {@link KtxErrorCode} return the code libktx reported.
- * A result libktx defines but this package does not know is thrown as an `Error`.
+ * They do not throw. Invalid arguments, and a result this package does not know,
+ * are logged with `console.error` and returned as a {@link KtxErrorCode}.
  *
  * The properties read the native texture each time, so they reflect
  * compression, transcoding, and deflate.
@@ -229,8 +232,10 @@ export interface IKtx2Texture {
      * {@link KtxTranscodeFormat.BC1_OR_3}, {@link KtxTranscodeFormat.BC4_R},
      * {@link KtxTranscodeFormat.BC5_RG}, {@link KtxTranscodeFormat.BC7_RGBA},
      * {@link KtxTranscodeFormat.ETC2_EAC_R11}, {@link KtxTranscodeFormat.ETC2_EAC_RG11},
-     * {@link KtxTranscodeFormat.ASTC_4X4_RGBA}, and
-     * {@link KtxTranscodeFormat.RGBA32}. Any other target throws.
+     * {@link KtxTranscodeFormat.ASTC_4X4_RGBA}, {@link KtxTranscodeFormat.RGBA32},
+     * {@link KtxTranscodeFormat.RGB565}, {@link KtxTranscodeFormat.BGR565}, and
+     * {@link KtxTranscodeFormat.RGBA4444}. Any other target returns
+     * {@link KtxErrorCode.UNSUPPORTED_FEATURE}.
      *
      * `transcodeFlags` is passed to libktx as is. Combine
      * {@link KtxTranscodeFlags} values with bitwise OR.
@@ -244,8 +249,9 @@ export interface IKtx2Texture {
      * @returns {@link KtxErrorCode.SUCCESS}, or the libktx error. libktx
      * returns {@link KtxErrorCode.INVALID_OPERATION} when the texture is not
      * Basis Universal data, for example because it was already transcoded.
-     * @throws {Error} When `transcodeFormat` is not one of the supported
-     * targets, or `transcodeFlags` has bits libktx does not define.
+     * Returns {@link KtxErrorCode.UNSUPPORTED_FEATURE} when `transcodeFormat`
+     * is not one of the supported targets, and {@link KtxErrorCode.INVALID_VALUE}
+     * when `transcodeFlags` has bits libktx does not define.
      *
      * @example
      * ```ts
@@ -273,9 +279,9 @@ export interface IKtx2Texture {
      * @returns {@link KtxErrorCode.SUCCESS}, or the libktx error. libktx
      * returns {@link KtxErrorCode.INVALID_OPERATION} when the texture cannot
      * be encoded, for example because it is already supercompressed or
-     * block-compressed.
-     * @throws {Error} When {@link IKtxBasisParams.inputSwizzle} or
-     * {@link IKtxBasisParams.uastcFlags} is not valid.
+     * block-compressed. Returns {@link KtxErrorCode.INVALID_VALUE} when
+     * {@link IKtxBasisParams.inputSwizzle} or {@link IKtxBasisParams.uastcFlags}
+     * is not valid.
      *
      * @example
      * ```ts
@@ -305,10 +311,10 @@ export interface IKtx2Texture {
      * @returns {@link KtxErrorCode.SUCCESS}, or the libktx error. libktx
      * returns {@link KtxErrorCode.INVALID_OPERATION} when the texture cannot
      * be encoded, for example because it is already block-compressed or
-     * supercompressed.
-     * @throws {Error} When {@link IKtxAstcParams.inputSwizzle},
-     * {@link IKtxAstcParams.blockDimension}, {@link IKtxAstcParams.mode}, or
-     * {@link IKtxAstcParams.qualityLevel} is not valid.
+     * supercompressed. Returns {@link KtxErrorCode.INVALID_VALUE} when
+     * {@link IKtxAstcParams.inputSwizzle}, {@link IKtxAstcParams.blockDimension},
+     * {@link IKtxAstcParams.mode}, or {@link IKtxAstcParams.qualityLevel} is
+     * not valid.
      *
      * @example
      * ```ts
@@ -316,6 +322,39 @@ export interface IKtx2Texture {
      * ```
      */
     compressAstc(astcParams?: IKtxAstcParams): KtxErrorCode;
+
+    /**
+     * Converts uncompressed RGBA8 image data to a compact packed format.
+     *
+     * The texture must hold {@link VkFormat.R8G8B8A8_UNORM} or
+     * {@link VkFormat.R8G8B8A8_SRGB} data. Every mip level, layer, and face
+     * is converted. After success, {@link IKtx2Texture.vkFormat} is
+     * {@link IConvertCompactParams.vkFormat}, each pixel is 2 bytes, and
+     * {@link IKtx2Texture.typeSize} is `2`.
+     *
+     * Supported targets, matching the packed WebGL2 formats:
+     * - {@link VkFormat.R4G4B4A4_UNORM_PACK16}: high 4 bits of each channel
+     * - {@link VkFormat.R5G6B5_UNORM_PACK16}: 5-bit red and blue, 6-bit green, alpha dropped
+     * - {@link VkFormat.R5G5B5A1_UNORM_PACK16}: 5-bit RGB, 1-bit alpha
+     *
+     * Vulkan has no sRGB variants of these packed formats, so an sRGB source
+     * becomes the matching linear format.
+     *
+     * @param compactParams - Target compact format.
+     * @returns {@link KtxErrorCode.SUCCESS}, or an error. Returns
+     * {@link KtxErrorCode.INVALID_VALUE} when `vkFormat` is not a supported
+     * compact format, and {@link KtxErrorCode.INVALID_OPERATION} when the
+     * texture still needs transcoding or is not RGBA8.
+     *
+     * @example
+     * ```ts
+     * const result = texture.convertCompact({ vkFormat: VkFormat.R4G4B4A4_UNORM_PACK16 });
+     * if (result !== KtxErrorCode.SUCCESS) {
+     *     throw new Error(`convertCompact failed: ${KtxErrorCode[result]}`);
+     * }
+     * ```
+     */
+    convertCompact(compactParams: IConvertCompactParams): KtxErrorCode;
 
     /**
      * Decodes ASTC image data back to uncompressed RGBA8.
@@ -503,7 +542,7 @@ export interface IKtx2Texture {
      * Upload uncompressed or block-compressed data, for example after
      * {@link IKtx2Texture.transcodeBasis} or {@link IKtx2Texture.compressAstc}.
      * The GPU must support the format. Check
-     * {@link IKtxUploadResult.error}: `0` (`gl.NO_ERROR`) means success.
+     * {@link IKtxWebGLUploadResult.error}: `0` (`gl.NO_ERROR`) means success.
      *
      * Enable the WebGL extension for a compressed format with
      * `gl.getExtension` before uploading:
@@ -533,7 +572,7 @@ export interface IKtx2Texture {
       * gl.bindTexture(result.target, result.object!);
       * ```
      */
-    glUpload(): IKtxUploadResult;
+    glUpload(): IKtxWebGLUploadResult;
 
     /**
      * Creates a 2D, 2D array, or cubemap WebGPU texture with every mip level of this texture, on
@@ -544,10 +583,13 @@ export interface IKtx2Texture {
      * {@link IKtx2Texture.transcodeBasis} or {@link IKtx2Texture.compressAstc}.
      * The device must have the compression feature for the format enabled,
      * for example `texture-compression-bc` for BC7. WebGPU reports a missing
-     * feature as a device validation error, not as a throw.
+     * feature as a device validation error, not as a throw. Check
+     * {@link IKtxWebGPUUploadResult.error}: `0` means success.
      *
      * @param params - Optional settings, such as the texture usage.
-     * @returns The created `GPUTexture`.
+     * @returns The upload result. {@link IKtxWebGPUUploadResult.error} is `0` on
+     * success, {@link IKtxWebGPUUploadResult.object} is the created `GPUTexture`,
+     * and {@link IKtxWebGPUUploadResult.target} is `"2d"`, `"2d-array"`, or `"cube"`.
      * @throws {Error} When no device was passed to
      * {@link IKtx2Factory.initializeAsync}, while
      * {@link IKtx2Texture.needsTranscoding} is `true`, when the format has no
@@ -558,10 +600,12 @@ export interface IKtx2Texture {
      * ```ts
      * await factory.initializeAsync({ preinitializedGPUDevice: device });
      * texture.transcodeBasis(KtxTranscodeFormat.BC7_RGBA, KtxTranscodeFlags.NONE);
-     * const gpuTexture = texture.gpuUpload();
+     * const result = texture.gpuUpload();
+     * if (result.error !== 0) throw new Error(`gpuUpload failed: ${result.error}`);
+     * const gpuTexture = result.object!;
      * ```
      */
-    gpuUpload(params?: GPUUploadParams): GPUTexture;
+    gpuUpload(params?: IGPUUploadParams): IKtxWebGPUUploadResult;
 
     /**
      * Adds a string key-value pair to the texture's KTX2 metadata.
