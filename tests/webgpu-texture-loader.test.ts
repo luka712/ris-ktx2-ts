@@ -30,6 +30,28 @@ describe("WebGPUTextureLoader", () => {
             [VkFormat.BC7_SRGB_BLOCK, "bc7-rgba-unorm-srgb"],
             [VkFormat.ASTC_4X4_UNORM_BLOCK, "astc-4x4-unorm"],
             [VkFormat.ASTC_12X12_SRGB_BLOCK, "astc-12x12-unorm-srgb"],
+            [VkFormat.A8B8G8R8_SRGB_PACK32, "rgba8unorm-srgb"],
+            [VkFormat.BC1_RGB_UNORM_BLOCK, "bc1-rgba-unorm"],
+            [VkFormat.BC1_RGBA_SRGB_BLOCK, "bc1-rgba-unorm-srgb"],
+            [VkFormat.BC2_UNORM_BLOCK, "bc2-rgba-unorm"],
+            [VkFormat.ETC2_R8G8B8_SRGB_BLOCK, "etc2-rgb8unorm-srgb"],
+            [VkFormat.ETC2_R8G8B8A1_UNORM_BLOCK, "etc2-rgb8a1unorm"],
+            [VkFormat.BC4_UNORM_BLOCK, "bc4-r-unorm"],
+            [VkFormat.BC4_SNORM_BLOCK, "bc4-r-snorm"],
+            [VkFormat.BC5_UNORM_BLOCK, "bc5-rg-unorm"],
+            [VkFormat.BC5_SNORM_BLOCK, "bc5-rg-snorm"],
+            [VkFormat.R8_UNORM, "r8unorm"],
+            [VkFormat.R8_SNORM, "r8snorm"],
+            [VkFormat.R8_UINT, "r8uint"],
+            [VkFormat.R8_SINT, "r8sint"],
+            [VkFormat.R8G8_UNORM, "rg8unorm"],
+            [VkFormat.R8G8_SNORM, "rg8snorm"],
+            [VkFormat.R8G8_UINT, "rg8uint"],
+            [VkFormat.R8G8_SINT, "rg8sint"],
+            [VkFormat.EAC_R11_UNORM_BLOCK, "eac-r11unorm"],
+            [VkFormat.EAC_R11_SNORM_BLOCK, "eac-r11snorm"],
+            [VkFormat.EAC_R11G11_UNORM_BLOCK, "eac-rg11unorm"],
+            [VkFormat.EAC_R11G11_SNORM_BLOCK, "eac-rg11snorm"],
         ];
         for (const [vkFormat, format] of cases) {
             const {device} = mockDevice();
@@ -38,6 +60,8 @@ describe("WebGPUTextureLoader", () => {
         }
         const {device} = mockDevice();
         expect(() => WebGPUTextureLoader.load(device, mockKtx({vkFormat: VkFormat.UNDEFINED}))).toThrow(/no WebGPU format/);
+        expect(() => WebGPUTextureLoader.load(device, mockKtx({vkFormat: VkFormat.R8G8B8_SRGB}))).toThrow(/no 3-byte RGB formats/);
+        expect(() => WebGPUTextureLoader.load(device, mockKtx({vkFormat: VkFormat.R8_SRGB}))).toThrow(/no WebGPU format/);
     });
 
     it("throws without a device or with Basis data", () => {

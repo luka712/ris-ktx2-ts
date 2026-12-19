@@ -1,8 +1,11 @@
 node_modules/
 dist/
-docs/api/
+# Generated API docs (npm run docs)
+docs/
 *.tsbuildinfo
 coverage/
 .idea/
 *.log
 *.tgz
+# Scratch checkout and build of KTX-Software (npm run build:libktx)
+.libktx-build/

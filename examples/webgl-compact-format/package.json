@@ -1,0 +1,11 @@
+{
+  "name": "ris-ktx2-example-webgl-compact-format",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "WebGL example that converts RGBA8 to packed compact formats with ris-ktx2.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build"
+  }
+}

@@ -1,4 +1,5 @@
 import {KtxUastcFlags} from "./KtxUastcFlags";
+import type {KtxErrorCode} from "./KtxErrorCode";
 
 /**
  * Encoder settings for {@link IKtx2Texture.compressBasis}.
@@ -92,8 +93,9 @@ export interface IKtxBasisParams {
      * Four entries, each one of `"r"`, `"g"`, `"b"`, `"a"`, `"0"`, or `"1"`,
      * giving the source of the red, green, blue, and alpha channels. For
      * example `["r", "r", "r", "g"]` encodes red as gray and green as alpha.
-     * Other values make {@link IKtx2Texture.compressBasis} throw. When
-     * omitted, the channels are not swizzled.
+     * Other values make {@link IKtx2Texture.compressBasis} return
+     * {@link KtxErrorCode.INVALID_VALUE}. When omitted, the channels are not
+     * swizzled.
      */
     inputSwizzle?: string[];
 

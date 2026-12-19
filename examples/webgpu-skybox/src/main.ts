@@ -50,7 +50,9 @@ const target = device.features.has("texture-compression-bc") ? {name: "BC7", for
     : {name: "RGBA32", format: KtxTranscodeFormat.RGBA32};
 const loaded = factory.createFromBuffer(ktx2Bytes);
 check(loaded.transcodeBasis(target.format, KtxTranscodeFlags.NONE), "transcodeBasis");
-const texture = loaded.gpuUpload();
+const uploaded = loaded.gpuUpload();
+if (uploaded.error || !uploaded.object) throw new Error(`gpuUpload failed: ${uploaded.error}`);
+const texture = uploaded.object;
 const numFaces = loaded.numFaces;
 loaded.delete();
 

@@ -1,10 +1,13 @@
+import type { KtxErrorCode } from "./KtxErrorCode";
+
 /**
  * Flags that select options for Basis Universal transcoding.
  *
  * Numeric values match the libktx `ktx_transcode_flag_bits_e` enumerators.
  *
  * Combine them with bitwise OR. {@link IKtx2Texture.transcodeBasis} passes
- * the value to libktx unchanged and throws for bits that are not members.
+ * the value to libktx unchanged and returns {@link KtxErrorCode.INVALID_VALUE}
+ * for bits that are not members.
  */
 export enum KtxTranscodeFlags {
     /** No options. */
