@@ -1,5 +1,5 @@
 /**
- * The `ris-ktx2/formats` entry: enums and format info, without libktx or its
+ * The `ris-ktx2/formats` entry: enums, without libktx or its
  * WebAssembly.
  *
  * Import from here to inspect files or pick formats without downloading
@@ -7,16 +7,17 @@
  *
  * @packageDocumentation
  */
-export * from "./VkFormat";
-export * from "./TextureFormatInfo";
-export * from "./KtxTranscodeFormat";
-export * from "./KtxTranscodeFlags";
-export * from "./KtxSupercompressionScheme";
-export * from "./KtxDFTransfer";
-export * from "./KtxErrorCode";
-export * from "./KtxAstcBlockDimension";
-export * from "./KtxAstcEncoderMode";
-export * from "./KtxAstcQualityLevel";
-export * from "./KtxCreateStorage";
-export * from "./KtxUastcFlags";
-export * from "./KtxLevelIndex";
+export * from "./vk-format";
+export * from "./ktx-transcode-format";
+export * from "./ktx-transcode-flags";
+export * from "./ktx-supercompression-scheme";
+export * from "./ktx-df-transfer";
+export * from "./ktx-df-model";
+export * from "./ktx-df-primaries";
+export * from "./ktx-error-code";
+export * from "./ktx-astc-block-dimension";
+export * from "./ktx-astc-encoder-mode";
+export * from "./ktx-astc-quality-level";
+export * from "./ktx-create-storage";
+export * from "./ktx-uastc-flags";
+export * from "./ktx-level-index";

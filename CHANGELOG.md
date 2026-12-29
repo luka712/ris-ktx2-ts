@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.0
+
+### Breaking changes
+- `ris-ktx2/ris_ktx2.wasm` replaces `ris-ktx2/libktx.wasm`.
+- `TextureFormatInfo`, `getTextureFormatInfo()`, and `IKtx2Factory` are removed. Use `Ktx2Factory` instead of `IKtx2Factory`.
+- The remaining interfaces drop the `I` prefix.
+- Enum members are `PascalCase`, except in `VkFormat`, `KtxTranscodeFormat`, `KtxAstcBlockDimension`, and the data format descriptor enums.
+- `KtxTranscodeFormat.ASTC_4X4_RGBA` is renamed to `ASTC_4x4_RGBA`, and `KtxTranscodeFormat.NO_SELECTION` to `NOSELECTION`.
+- `gpuUpload()` returns a non-zero `KtxErrorCode` instead of throwing for unsupported formats, unsupported texture types, or invalid block sizes. It still throws when no device was set or the texture needs transcoding.
+
+### Added
+- An opt-in multi-threaded WebAssembly build, `ris-ktx2/ris_ktx2_mt.wasm`, loaded with `initializeAsync({ threaded: true })`. It requires cross-origin isolation (COOP/COEP headers).
+- `gpuUpload()` supports 1D textures, 3D textures, and cubemap arrays.
+- `baseDepth`, `numDimensions`, and `generateMipmaps` in `KtxTextureCreateInfo`. `create()` accepts any `VkFormat`.
+- `KtxDFModel` and `KtxDFPrimaries`, also exported from `ris-ktx2/formats`.
+- Texture properties `isCompressed`, `numDimensions`, `colorModel`, `primaries`, `premultipliedAlpha`, `numComponents`, `componentSize`, `elementSize`, `dataSizeUncompressed`, `orientation`, and `generateMipmaps`.
+- Video texture properties `isVideo`, `duration`, `timescale`, and `loopcount`.
+- Texture methods `getRowPitch()`, `getImageSize()`, and `getData()`.
+- `setOetf()` and `setPrimaries()` set the transfer function and color primaries.
+- `ktxError` on `KtxWebGLUploadResult` and `KtxWebGPUUploadResult`.
+
+### Changed
+- `kvData` updates when `addKVPairString()`, `addKVPairByte()`, or `deleteKVPair()` changes key/value data.
+
 ## 0.5.0
 
 ### Breaking changes

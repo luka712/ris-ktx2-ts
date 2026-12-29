@@ -1,8 +1,8 @@
-import {Ktx2Texture} from "../src/Ktx2Texture";
+import {Ktx2TextureImpl} from "../src/ktx2-texture-impl";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
 const createKtxModuleAsync = vi.hoisted(() => vi.fn());
-vi.mock("../src/createKtxModuleAsync", () => ({
+vi.mock("../src/create-ktx-module-async", () => ({
     createKtxModuleAsync: (...args: unknown[]) => createKtxModuleAsync(...args),
 }));
 
@@ -18,6 +18,22 @@ function ktx2File(numLevels = 3): Uint8Array {
     return bytes;
 }
 
+/** Minimal stand-in for Emscripten's GL registry. */
+function createMockGL() {
+    const contexts: Array<{GLctx: unknown} | null> = [null];
+    return {
+        contexts,
+        currentContext: null as {GLctx: unknown} | null,
+        registerContext: vi.fn((ctx: unknown) => {
+            contexts.push({GLctx: ctx});
+            return contexts.length - 1;
+        }),
+        makeContextCurrent: vi.fn(function (this: unknown, handle: number) {
+            return handle;
+        }),
+    };
+}
+
 /** Minimal stand-in for the libktx Embind module. */
 function createMockKtxLib(options: {baseWidth?: number} = {}) {
     const created: Array<{input: unknown; deleted: boolean}> = [];
@@ -25,16 +41,22 @@ function createMockKtxLib(options: {baseWidth?: number} = {}) {
 
     class MockTexture {
         public baseWidth = options.baseWidth ?? 16;
-        public baseHeight = 8;
-        public dataSize = 512;
-        public vkFormat = VkFormat.R8G8B8A8_SRGB;
-        public needsTranscoding = false;
         private readonly record: {input: unknown; deleted: boolean};
 
         constructor(input: unknown) {
             this.record = {input, deleted: false};
             created.push(this.record);
         }
+
+        static create(info: unknown) { return new MockTexture(info); }
+        static createFromMemory(bytes: unknown) { return new MockTexture(bytes); }
+        isValid() { return this.baseWidth !== 0; }
+        getLastError() { return {value: 1}; }
+        getWidth() { return this.baseWidth; }
+        getHeight() { return 8; }
+        getDataSize() { return 512; }
+        getVkFormat() { return VkFormat.R8G8B8A8_SRGB; }
+        needsTranscoding() { return false; }
 
         delete() {
             this.record.deleted = true;
@@ -49,6 +71,8 @@ function createMockKtxLib(options: {baseWidth?: number} = {}) {
         public numDimensions?: number;
         public isArray?: boolean;
         public isCubemap?: boolean;
+        public generateMipmaps?: boolean;
+        public vkFormat?: number;
         public deleted = false;
 
         constructor() {
@@ -63,17 +87,17 @@ function createMockKtxLib(options: {baseWidth?: number} = {}) {
     return {
         created,
         createInfos,
-        texture: MockTexture,
-        textureCreateInfo: MockCreateInfo,
-        VkFormat: {R8G8B8A8_UNORM: {value: 37}, R8G8B8A8_SRGB: {value: 43}},
-        TextureCreateStorageEnum: {NO_STORAGE: {value: 0}, ALLOC_STORAGE: {value: 1}},
+        Ktx2Texture: MockTexture,
+        TextureCreateInfo: MockCreateInfo,
+        TextureCreateStorage: {NoStorage: {value: 0}, AllocStorage: {value: 1}},
+        GL: createMockGL(),
     };
 }
 
 function resetFactoryCache() {
-    const statics = Ktx2Factory as unknown as {_ktxLib?: unknown; _ktxLibPromise?: unknown};
-    statics._ktxLib = undefined;
-    statics._ktxLibPromise = undefined;
+    const statics = Ktx2Factory as unknown as {ktxLib?: unknown; ktxLibPromise?: unknown};
+    statics.ktxLib = undefined;
+    statics.ktxLibPromise = undefined;
 }
 
 async function initializedFactory(lib = createMockKtxLib()) {
@@ -95,76 +119,115 @@ describe("Ktx2Factory", () => {
 
     describe("initializeAsync", () => {
         describe("preinitializedWebGLContext", () => {
-            class FakeWebGL2 {}
-            class FakeWebGL1 {}
-
-            function libWithGl() {
-                let next = 1;
-                const GL = {
-                    registerContext: vi.fn(() => next++),
-                    makeContextCurrent: vi.fn(),
-                };
-                return {...createMockKtxLib(), GL};
-            }
-
-            it("registers a WebGL2 context with majorVersion 2 and makes the handle current", async () => {
-                vi.stubGlobal("WebGL2RenderingContext", FakeWebGL2);
-                const lib = libWithGl();
-                createKtxModuleAsync.mockResolvedValue(lib);
-                const gl = new FakeWebGL2() as unknown as WebGL2RenderingContext;
-
-                await new Ktx2Factory().initializeAsync({preinitializedWebGLContext: gl});
-
-                expect(lib.GL.registerContext).toHaveBeenCalledWith(gl, {majorVersion: 2});
-                expect(lib.GL.makeContextCurrent).toHaveBeenCalledWith(1);
+            afterEach(() => {
+                Ktx2TextureImpl.glContext = undefined;
+                Ktx2TextureImpl.gpuDevice = undefined;
             });
 
-            it("registers a WebGL1 context with majorVersion 1", async () => {
-                vi.stubGlobal("WebGL2RenderingContext", FakeWebGL2);
-                const lib = libWithGl();
+            it("sets the WebGL context used by glUpload", async () => {
+                const gl = {} as WebGL2RenderingContext;
+                const lib = createMockKtxLib();
                 createKtxModuleAsync.mockResolvedValue(lib);
-                const gl = new FakeWebGL1() as unknown as WebGLRenderingContext;
 
                 await new Ktx2Factory().initializeAsync({preinitializedWebGLContext: gl});
 
+                expect(Ktx2TextureImpl.glContext).toBe(gl);
+                expect(createKtxModuleAsync).toHaveBeenCalledWith(expect.objectContaining({preinitializedWebGLContext: gl}));
                 expect(lib.GL.registerContext).toHaveBeenCalledWith(gl, {majorVersion: 1});
+                expect(lib.GL.makeContextCurrent).toHaveBeenCalledWith(1);
+                expect(lib.preinitializedWebGLContext).toBe(gl);
             });
 
             it("switches to the context of a later call without reloading the module", async () => {
-                vi.stubGlobal("WebGL2RenderingContext", FakeWebGL2);
-                const lib = libWithGl();
+                const lib = createMockKtxLib();
                 createKtxModuleAsync.mockResolvedValue(lib);
                 const factory = new Ktx2Factory();
-                const first = new FakeWebGL2() as unknown as WebGL2RenderingContext;
-                const second = new FakeWebGL2() as unknown as WebGL2RenderingContext;
+                const first = {} as WebGL2RenderingContext;
+                const second = {} as WebGLRenderingContext;
 
                 await factory.initializeAsync({preinitializedWebGLContext: first});
                 await factory.initializeAsync({preinitializedWebGLContext: second});
 
                 expect(createKtxModuleAsync).toHaveBeenCalledTimes(1);
-                expect(lib.GL.registerContext).toHaveBeenLastCalledWith(second, {majorVersion: 2});
+                expect(Ktx2TextureImpl.glContext).toBe(second);
+                expect(lib.preinitializedWebGLContext).toBe(second);
+                expect(lib.GL.registerContext).toHaveBeenCalledTimes(2);
                 expect(lib.GL.makeContextCurrent).toHaveBeenLastCalledWith(2);
+
+                await factory.initializeAsync({preinitializedWebGLContext: first});
+                expect(lib.GL.registerContext).toHaveBeenCalledTimes(2);
+                expect(lib.GL.makeContextCurrent).toHaveBeenLastCalledWith(1);
+            });
+
+            it("reuses a registered context when GL.contexts is an object, as in the multi-threaded build", async () => {
+                const lib = createMockKtxLib();
+                const contexts: Record<number, {GLctx: unknown} | null> = {};
+                let nextHandle = 5254192;
+                Object.assign(lib.GL, {
+                    contexts,
+                    registerContext: vi.fn((ctx: unknown) => {
+                        const handle = nextHandle;
+                        nextHandle += 16;
+                        contexts[handle] = {GLctx: ctx};
+                        return handle;
+                    }),
+                });
+                createKtxModuleAsync.mockResolvedValue(lib);
+                const factory = new Ktx2Factory();
+                const first = {} as WebGL2RenderingContext;
+                const second = {} as WebGL2RenderingContext;
+
+                await factory.initializeAsync({threaded: true, preinitializedWebGLContext: first});
+                await factory.initializeAsync({preinitializedWebGLContext: second});
+                await factory.initializeAsync({preinitializedWebGLContext: first});
+
+                expect(lib.GL.registerContext).toHaveBeenCalledTimes(2);
+                expect(lib.GL.makeContextCurrent).toHaveBeenLastCalledWith(5254192);
+                expect(Ktx2TextureImpl.glContext).toBe(first);
             });
 
             it("sets the GPUDevice used by gpuUpload", async () => {
-                createKtxModuleAsync.mockResolvedValue(libWithGl());
+                createKtxModuleAsync.mockResolvedValue(createMockKtxLib());
                 const device = {} as GPUDevice;
 
                 await new Ktx2Factory().initializeAsync({preinitializedGPUDevice: device});
 
-                expect(Ktx2Texture.gpuDevice).toBe(device);
-                Ktx2Texture.gpuDevice = undefined;
+                expect(Ktx2TextureImpl.gpuDevice).toBe(device);
             });
 
-            it("does not touch GL when no context is passed", async () => {
-                const lib = libWithGl();
+            it("passes preinitializedGPUDevice as preinitializedWebGPUDevice to the module loader", async () => {
+                const lib = createMockKtxLib();
                 createKtxModuleAsync.mockResolvedValue(lib);
+                const device = {} as GPUDevice;
+
+                await new Ktx2Factory().initializeAsync({preinitializedGPUDevice: device});
+
+                expect(createKtxModuleAsync).toHaveBeenCalledWith(expect.objectContaining({preinitializedWebGPUDevice: device}));
+                expect(lib.preinitializedWebGPUDevice).toBe(device);
+            });
+
+            it("switches to the GPUDevice of a later call without reloading the module", async () => {
+                const lib = createMockKtxLib();
+                createKtxModuleAsync.mockResolvedValue(lib);
+                const factory = new Ktx2Factory();
+                const first = {} as GPUDevice;
+                const second = {} as GPUDevice;
+
+                await factory.initializeAsync({preinitializedGPUDevice: first});
+                await factory.initializeAsync({preinitializedGPUDevice: second});
+
+                expect(createKtxModuleAsync).toHaveBeenCalledTimes(1);
+                expect(Ktx2TextureImpl.gpuDevice).toBe(second);
+                expect(lib.preinitializedWebGPUDevice).toBe(second);
+            });
+
+            it("leaves glContext unchanged when no context is passed", async () => {
+                createKtxModuleAsync.mockResolvedValue(createMockKtxLib());
 
                 await new Ktx2Factory().initializeAsync();
                 await new Ktx2Factory().initializeAsync({preinitializedWebGLContext: null});
 
-                expect(lib.GL.registerContext).not.toHaveBeenCalled();
-                expect(lib.GL.makeContextCurrent).not.toHaveBeenCalled();
+                expect(Ktx2TextureImpl.glContext).toBeUndefined();
             });
         });
 
@@ -176,7 +239,15 @@ describe("Ktx2Factory", () => {
 
             await new Ktx2Factory().initializeAsync({wasmUrl, wasmBinary});
 
-            expect(createKtxModuleAsync).toHaveBeenCalledWith({wasmUrl, wasmBinary});
+            expect(createKtxModuleAsync).toHaveBeenCalledWith({wasmUrl, wasmBinary, threaded: undefined});
+        });
+
+        it("passes threaded: true to the module loader", async () => {
+            createKtxModuleAsync.mockResolvedValue(createMockKtxLib());
+
+            await new Ktx2Factory().initializeAsync({threaded: true});
+
+            expect(createKtxModuleAsync).toHaveBeenCalledWith({wasmUrl: undefined, wasmBinary: undefined, threaded: true});
         });
 
         it("loads from the default location when no wasm option is passed", async () => {
@@ -184,7 +255,7 @@ describe("Ktx2Factory", () => {
 
             await new Ktx2Factory().initializeAsync();
 
-            expect(createKtxModuleAsync).toHaveBeenCalledWith({wasmUrl: undefined, wasmBinary: undefined});
+            expect(createKtxModuleAsync).toHaveBeenCalledWith({wasmUrl: undefined, wasmBinary: undefined, threaded: undefined});
         });
 
         it("shares one load between concurrent calls and factories", async () => {
@@ -293,7 +364,7 @@ describe("Ktx2Factory", () => {
 
             const texture = factory.create({baseWidth: 4, baseHeight: 4});
 
-            expect(lib.createInfos[0]).toMatchObject({numLayers: 1, numFaces: 1, baseDepth: 1, numDimensions: 2, isArray: false, isCubemap: false});
+            expect(lib.createInfos[0]).toMatchObject({numLayers: 1, numFaces: 1, baseDepth: 1, numDimensions: 2, isArray: false});
             expect(texture.numLayers).toBe(1);
             expect(texture.numFaces).toBe(1);
             expect(texture.isCubemap).toBe(false);
@@ -320,11 +391,45 @@ describe("Ktx2Factory", () => {
         });
 
 
-        it("throws for an unsupported VkFormat and still frees the create info", async () => {
+        it("passes any VkFormat directly to TextureCreateInfo", async () => {
             const {factory, lib} = await initializedFactory();
 
-            expect(() => factory.create({baseWidth: 4, baseHeight: 4, vkFormat: VkFormat.BC7_UNORM_BLOCK}))
-                .toThrow(/Unsupported VkFormat: BC7_UNORM_BLOCK/);
+            factory.create({baseWidth: 4, baseHeight: 4, vkFormat: VkFormat.R16G16B16A16_SFLOAT});
+
+            expect(lib.createInfos[0]).toMatchObject({vkFormat: VkFormat.R16G16B16A16_SFLOAT});
+            expect(lib.createInfos[0].deleted).toBe(true);
+        });
+
+        it("creates a 1D texture when numDimensions is 1", async () => {
+            const {factory, lib} = await initializedFactory();
+
+            const texture = factory.create({baseWidth: 16, baseHeight: 1, numDimensions: 1});
+
+            expect(lib.createInfos[0]).toMatchObject({baseWidth: 16, baseHeight: 1, baseDepth: 1, numDimensions: 1});
+            expect(texture.baseDepth).toBe(0);
+        });
+
+        it("creates a 3D texture and infers numDimensions 3 when baseDepth > 1", async () => {
+            const {factory, lib} = await initializedFactory();
+
+            const texture = factory.create({baseWidth: 4, baseHeight: 4, baseDepth: 8});
+
+            expect(lib.createInfos[0]).toMatchObject({baseDepth: 8, numDimensions: 3});
+            expect(texture.baseDepth).toBe(8);
+        });
+
+        it("passes generateMipmaps to TextureCreateInfo", async () => {
+            const {factory, lib} = await initializedFactory();
+
+            factory.create({baseWidth: 4, baseHeight: 4, generateMipmaps: true});
+
+            expect(lib.createInfos[0]).toMatchObject({generateMipmaps: true});
+        });
+
+        it("frees the create info when native create fails", async () => {
+            const {factory, lib} = await initializedFactory(createMockKtxLib({baseWidth: 0}));
+
+            expect(() => factory.create({baseWidth: 4, baseHeight: 4})).toThrow(/could not create texture/);
             expect(lib.createInfos[0].deleted).toBe(true);
         });
     });

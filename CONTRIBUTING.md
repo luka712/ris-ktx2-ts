@@ -3,11 +3,11 @@
 ## Project layout
 
 - `src/index.ts` is the package entry point. Everything public is re-exported from it.
-- `src/Ktx2Factory.ts` and `src/Ktx2Texture.ts` implement `IKtx2Factory` and `IKtx2Texture` on top of libktx. `Ktx2Texture` and `Mapper` are marked `@internal`.
-- `src/createKtxModuleAsync.ts` loads `libktx.wasm` and imports the `libktx.mjs` glue. It must keep working on the main thread and in a Web Worker, with no `document` or `window`.
-- The other files in `src/` are the public interfaces, enumerations, and `TextureFormatInfo`.
-- `tests/` holds the Vitest tests. They use a mocked libktx module and do not load the WebAssembly build.
-- `libktx.js` and `libktx.wasm` are built from Khronos KTX-Software by `scripts/build-libktx.sh`. Do not edit them by hand; see [Rebuilding libktx](#rebuilding-libktx). `libktx.mjs` and `libktx.d.mts` are generated from them.
+- `src/ktx2-factory.ts` and `src/ktx2-texture-impl.ts` implement `Ktx2Factory` and `Ktx2Texture` on top of the `ris_ktx2` WebAssembly module. `Ktx2TextureImpl` and `Mapper` are marked `@internal`.
+- `src/create-ktx-module-async.ts` loads `ris_ktx2.wasm` (or `ris_ktx2_mt.wasm` with `threaded: true`) and imports the `ris_ktx2.mjs` (or `ris_ktx2_mt.mjs`) glue. It must keep working on the main thread and in a Web Worker, with no `document` or `window`.
+- The other files in `src/` are the public interfaces and enumerations.
+- `tests/` holds the Vitest tests. Some use a mocked `ris_ktx2` module; the `*.wasm.test.ts` files load the real WebAssembly build in Node.
+- `ris_ktx2.mjs`, `ris_ktx2.wasm`, and `ris_ktx2.d.mts` (single-threaded), and `ris_ktx2_mt.mjs`, `ris_ktx2_mt.wasm`, and `ris_ktx2_mt.d.mts` (multi-threaded), come from the [`ris-ktx2-cpp` releases](https://github.com/luka712/ris-ktx2-cpp/releases). Do not edit them by hand; see [Updating the WebAssembly build](#updating-the-webassembly-build).
 
 The package is browser-only. Do not import `node:*` modules from `src/`. The library build fails if a published chunk imports `node:fs`.
 
@@ -28,44 +28,27 @@ npm run docs
 
 Public symbols are documented with TSDoc. That text is the API reference, so keep it in step with the implementation.
 
-## Rebuilding libktx
+## Updating the WebAssembly build
 
-`libktx.js` and `libktx.wasm` are committed. They are the Emscripten build of Khronos [KTX-Software](https://github.com/KhronosGroup/KTX-Software) `v4.4.2`, built by us instead of taken from Khronos' release zip.
+The WebAssembly files are committed. They come from the [`ris-ktx2-cpp` releases](https://github.com/luka712/ris-ktx2-cpp/releases), which compile the `ris-ktx2-cpp` C++ API and Khronos [KTX-Software](https://github.com/KhronosGroup/KTX-Software) (libktx) with Emscripten 7.0.5 and Embind as ES modules. This repository uses the WebAssembly archive of the `v0.2.0` release, `ris_ktx2-v0.2.0-wasm.tar.gz`. It contains two builds with the same API:
 
-```sh
-npm run build:libktx
-```
+- Single-threaded: `ris_ktx2.{mjs,wasm,d.mts}`
+- Multi-threaded (`-pthread`): `ris_ktx2_mt.{mjs,wasm,d.mts}`
 
-This runs `scripts/build-libktx.sh`, then `npm run build:glue` to regenerate `libktx.mjs`. It needs git, cmake, ninja and an emsdk with Emscripten 4.0.2 activated. The emsdk is taken from `$EMSDK` (default `/datadisk/_KDE/emsdk`). The script clones KTX-Software into `.libktx-build/` (git-ignored), builds the `ktx_js` target and copies `libktx.js` and `libktx.wasm` to the repository root. A full build takes under a minute. Run `npm test` and `npm run smoke:no-eval` afterwards, and update `THIRD_PARTY_NOTICES.md` if the KTX-Software version changes.
-
-### Why we build it ourselves
-
-Khronos' prebuilt `libktx.js` links Embind with Emscripten's default `-sDYNAMIC_EXECUTION=1`. Embind then creates its binding functions with `new Function`, so every page with a Content Security Policy had to allow `'unsafe-eval'` in `script-src`. We link with `-sDYNAMIC_EXECUTION=0`:
+The archive also contains `ris_ktx2.d.ts` and `ris_ktx2_mt.d.ts`, which are the same declarations under another extension, and a `licenses/` folder.
 
 ```sh
-emcmake cmake -G Ninja -S KTX-Software -B build -DCMAKE_BUILD_TYPE=Release \
-  -DKTX_FEATURE_TESTS=OFF -DKTX_FEATURE_TOOLS=OFF "-DCMAKE_EXE_LINKER_FLAGS=-sDYNAMIC_EXECUTION=0"
-cmake --build build --target ktx_js
+curl -LO https://github.com/luka712/ris-ktx2-cpp/releases/download/v0.2.0/ris_ktx2-v0.2.0-wasm.tar.gz
+curl -LO https://github.com/luka712/ris-ktx2-cpp/releases/download/v0.2.0/SHA256SUMS.txt
+sha256sum -c --ignore-missing SHA256SUMS.txt
+tar -xzf ris_ktx2-v0.2.0-wasm.tar.gz
 ```
 
-- The glue then has no `new Function` and no `eval`. `tests/no-eval.test.ts` fails if either comes back, and `npm run smoke:no-eval` runs the built package under `node --disallow-code-generation-from-strings`.
-- The wasm binary is byte-identical to a build without the flag. Embind falls back to generic (not code-generated) invokers; in a Node benchmark `getImage` took about 0.26 µs per call instead of 0.12 µs, which does not matter next to the work libktx does.
-- The source is the stock KTX-Software tag. No patch is applied.
-- `'wasm-unsafe-eval'` is still needed for compiling the WebAssembly.
+Copy those six files to the root of this repository. Then re-apply the worker patch in `ris_ktx2_mt.mjs`: replace `new Worker(new URL("ris_ktx2_mt.mjs", import.meta.url), workerOptions)` with `new Worker(import.meta.url, workerOptions)`, so bundlers emit the worker chunk and hashed file names still load. Run `npm test`, `npm run build`, and `npm run smoke:no-eval` afterwards, and update `THIRD_PARTY_NOTICES.md` and `LICENSES/` if the release's third-party notices change.
 
-### Why not `-sEMBIND_AOT=1`
+The glue is built with `-sDYNAMIC_EXECUTION=0`, so it has no `new Function` and no `eval`. `tests/no-eval.test.ts` fails if either comes back, and `npm run smoke:no-eval` runs the built package under `node --disallow-code-generation-from-strings`. `'wasm-unsafe-eval'` is still needed for compiling the WebAssembly.
 
-`-sEMBIND_AOT=1` generates Embind's specialised invokers at build time, which would restore the original call speed without `eval`. It does not build on stock KTX-Software v4.4.2. `interface/js_binding/ktx_wrapper.cpp` registers five properties whose getter returns a `uint32_t` while the setter takes an enum:
-
-- `textureCreateInfo.vkFormat`
-- `astcParams.blockDimension`, `astcParams.mode` and `astcParams.qualityLevel`
-- `basisParams.uastcFlags`
-
-Emscripten's AOT type pass rejects that with `Mismatched getter and setter types are not supported.` The fix is `static_cast<EnumType>(...)` in each getter, which also makes those getters return enum objects instead of numbers (this package only uses the setters). We skipped it because the gain is negligible and it would mean carrying a source patch. If upstream KTX-Software fixes the getters, AOT can be added to the link flags in `scripts/build-libktx.sh`.
-
-### Other Emscripten versions
-
-The script insists on Emscripten 4.0.2 (`EXPECTED_EMSCRIPTEN=any` skips the check). Emscripten 7.0.5 was tried: Embind needs C++17, which KTX-Software v4.4.2 does not set, and its glue contains the string `"node:fs"`, which the browser-build check in `vite.config.ts` rejects. `scripts/make-libktx-module.mjs` matches the glue's CommonJS export tail with a whitespace-tolerant regex because a glue we build is formatted differently from Khronos' minified one. It throws a clear error if the tail is not found.
+Emscripten 7.0.5 ignores `Module.wasmBinary`, so `createKtxModuleAsync` passes the wasm bytes through `instantiateWasm`.
 
 ## Branches
 

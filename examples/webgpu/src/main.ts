@@ -1,7 +1,7 @@
 // Minimal ris-ktx2 usage: encode a PNG two ways and draw both with WebGPU.
 // Helpers for the image, WebGPU drawing and captions are in image.ts, gpu.ts and ui.ts.
 import {
-    type IKtx2Texture,
+    type Ktx2Texture,
     Ktx2Factory,
     KtxAstcBlockDimension,
     KtxErrorCode,
@@ -20,18 +20,18 @@ if (!navigator.gpu) {
 
 // Most texture methods return a KtxErrorCode instead of throwing.
 function check(code: KtxErrorCode, what: string): void {
-    if (code !== KtxErrorCode.SUCCESS) throw new Error(`${what} failed: ${KtxErrorCode[code]}`);
+    if (code !== KtxErrorCode.Success) throw new Error(`${what} failed: ${KtxErrorCode[code]}`);
 }
 
 const pixels = await loadPixels("/test-pattern.png", "#original");
 const device = await requestDevice();
 
-// Load libktx (WASM) once. gpuUpload creates textures on the device passed here.
+// Load ris_ktx2 (WASM) once. gpuUpload creates textures on the device passed here.
 const factory = new Ktx2Factory();
 await factory.initializeAsync({preinitializedGPUDevice: device});
 
 // UNORM, not SRGB: the bytes already hold sRGB values and are displayed as-is, like the 2D canvas.
-function createFromPixels(): IKtx2Texture {
+function createFromPixels(): Ktx2Texture {
     const texture = factory.create({baseWidth: pixels.width, baseHeight: pixels.height, vkFormat: VkFormat.R8G8B8A8_UNORM});
     check(texture.setImageFromMemory(0, 0, 0, pixels.data), "setImageFromMemory");
     return texture;
@@ -46,10 +46,10 @@ const ktx2Bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength).
 encoded.delete();
 
 const target = device.features.has("texture-compression-bc") ? {name: "BC7", format: KtxTranscodeFormat.BC7_RGBA}
-    : device.features.has("texture-compression-astc") ? {name: "ASTC 4x4", format: KtxTranscodeFormat.ASTC_4X4_RGBA}
+    : device.features.has("texture-compression-astc") ? {name: "ASTC 4x4", format: KtxTranscodeFormat.ASTC_4x4_RGBA}
     : {name: "RGBA32", format: KtxTranscodeFormat.RGBA32};
 const loaded = factory.createFromBuffer(ktx2Bytes);
-check(loaded.transcodeBasis(target.format, KtxTranscodeFlags.NONE), "transcodeBasis");
+check(loaded.transcodeBasis(target.format, KtxTranscodeFlags.None), "transcodeBasis");
 const basisUpload = loaded.gpuUpload();
 if (basisUpload.error || !basisUpload.object) throw new Error(`gpuUpload failed: ${basisUpload.error}`);
 const basisTexture = basisUpload.object;

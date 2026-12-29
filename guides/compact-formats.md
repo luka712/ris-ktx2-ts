@@ -17,12 +17,12 @@ import { KtxCreateStorage, KtxErrorCode, VkFormat } from "ris-ktx2";
 
 const texture = factory.create(
     { baseWidth: 256, baseHeight: 256, vkFormat: VkFormat.R8G8B8A8_UNORM },
-    KtxCreateStorage.ALLOC_STORAGE,
+    KtxCreateStorage.AllocStorage,
 );
 texture.setImageFromMemory(0, 0, 0, rgbaPixels); // 256 * 256 * 4 bytes
 
 const result = texture.convertCompact({ vkFormat: VkFormat.R4G4B4A4_UNORM_PACK16 });
-if (result !== KtxErrorCode.SUCCESS) {
+if (result !== KtxErrorCode.Success) {
     throw new Error(`convertCompact failed: ${KtxErrorCode[result]}`);
 }
 
@@ -45,7 +45,7 @@ Basis textures can be transcoded straight to `RGBA4444`, `RGB565`, or `BGR565`:
 import { KtxTranscodeFlags, KtxTranscodeFormat } from "ris-ktx2";
 
 const texture = await factory.loadAsync("/textures/example.ktx2");
-texture.transcodeBasis(KtxTranscodeFormat.RGBA4444, KtxTranscodeFlags.NONE);
+texture.transcodeBasis(KtxTranscodeFormat.RGBA4444, KtxTranscodeFlags.None);
 texture.vkFormat; // VkFormat.R4G4B4A4_UNORM_PACK16
 ```
 

@@ -19,12 +19,12 @@ const texture = factory.create(
         numLayers: layers.length,
         isArray: true,
     },
-    KtxCreateStorage.ALLOC_STORAGE,
+    KtxCreateStorage.AllocStorage,
 );
 
 layers.forEach((pixels, layer) => {
     const result = texture.setImageFromMemory(0, layer, 0, pixels);
-    if (result !== KtxErrorCode.SUCCESS) {
+    if (result !== KtxErrorCode.Success) {
         throw new Error(`setImageFromMemory failed: ${KtxErrorCode[result]}`);
     }
 });

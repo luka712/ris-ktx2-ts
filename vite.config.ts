@@ -30,42 +30,71 @@ function rejectNodeFilesystemInBrowserBuild(): Plugin {
 }
 
 /**
- * Emits libktx.wasm as dist/libktx.wasm instead of inlining it.
+ * Emits ris_ktx2.wasm and ris_ktx2_mt.wasm as dist/ris_ktx2.wasm and dist/ris_ktx2_mt.wasm
+ * instead of inlining them.
  *
- * Vite always inlines assets in library mode, ignoring `assetsInlineLimit`, so the `new URL("../libktx.wasm",
- * import.meta.url)` in src/createKtxModuleAsync.ts would become a 1.7 MB `data:` URL. This plugin hides that URL from
- * Vite while it transforms, emits the file, and then writes `new URL("./libktx.wasm", import.meta.url)` into the
- * built chunk, which is the form a consumer's bundler recognises and which also resolves next to dist/index.js.
+ * Vite always inlines assets in library mode, ignoring `assetsInlineLimit`, so the
+ * `new URL("../ris_ktx2.wasm", import.meta.url)` and `new URL("../ris_ktx2_mt.wasm", import.meta.url)`
+ * in src/create-ktx-module-async.ts (and the Emscripten glue files) would become 1.6 MB `data:` URLs.
+ * This plugin hides those URLs from Vite while it transforms, emits both files, and then writes
+ * `new URL("./ris_ktx2.wasm", import.meta.url)` and `new URL("./ris_ktx2_mt.wasm", import.meta.url)`
+ * into the built chunks, which is the form a consumer's bundler recognises and which also resolves next
+ * to dist/index.js.
  */
-function emitLibktxWasm(): Plugin {
-    const source = /new\s+URL\(\s*(["'])\.\.\/libktx\.wasm\1\s*,\s*import\.meta\.url\s*\)/;
-    const placeholder = /new\s+URL\(\s*__KTX_WASM__\s*,\s*import\.meta\.url\s*\)/g;
-    let replaced = 0;
+function emitRisKtx2Wasm(): Plugin {
+    const assets = [
+        {
+            fileName: "ris_ktx2.wasm",
+            source: /new\s+URL\(\s*(["'])(?:\.\.\/)?ris_ktx2\.wasm\1\s*,\s*import\.meta\.url\s*\)/g,
+            placeholderExpr: "new URL(__KTX_WASM__, import.meta.url)",
+            placeholder: /new\s+URL\(\s*__KTX_WASM__\s*,\s*import\.meta\.url\s*\)/g,
+            replaced: 0,
+        },
+        {
+            fileName: "ris_ktx2_mt.wasm",
+            source: /new\s+URL\(\s*(["'])(?:\.\.\/)?ris_ktx2_mt\.wasm\1\s*,\s*import\.meta\.url\s*\)/g,
+            placeholderExpr: "new URL(__KTX_MT_WASM__, import.meta.url)",
+            placeholder: /new\s+URL\(\s*__KTX_MT_WASM__\s*,\s*import\.meta\.url\s*\)/g,
+            replaced: 0,
+        },
+    ];
     return {
-        name: "emit-libktx-wasm",
+        name: "emit-ris-ktx2-wasm",
         apply: "build",
         enforce: "pre",
         transform(code, id) {
-            if (!id.endsWith("createKtxModuleAsync.ts") || !source.test(code)) {
+            if (!id.endsWith("create-ktx-module-async.ts") && !id.endsWith("ris_ktx2.mjs") && !id.endsWith("ris_ktx2_mt.mjs")) {
                 return null;
             }
-            return code.replace(source, "new URL(__KTX_WASM__, import.meta.url)");
+            let updated = code;
+            for (const asset of assets) {
+                if (asset.source.test(updated)) {
+                    updated = updated.replace(asset.source, asset.placeholderExpr);
+                }
+            }
+            return updated === code ? null : updated;
         },
         renderChunk(code) {
-            return code.replace(placeholder, () => {
-                replaced++;
-                return 'new URL("./libktx.wasm", import.meta.url)';
-            });
+            let updated = code;
+            for (const asset of assets) {
+                updated = updated.replace(asset.placeholder, () => {
+                    asset.replaced++;
+                    return `new URL("./${asset.fileName}", import.meta.url)`;
+                });
+            }
+            return updated;
         },
         generateBundle() {
-            if (replaced === 0) {
-                this.error("emit-libktx-wasm: the libktx.wasm URL was not found in any chunk.");
+            for (const asset of assets) {
+                if (asset.replaced === 0) {
+                    this.error(`emit-ris-ktx2-wasm: the ${asset.fileName} URL was not found in any chunk.`);
+                }
+                this.emitFile({
+                    type: "asset",
+                    fileName: asset.fileName,
+                    source: readFileSync(new URL(`./${asset.fileName}`, import.meta.url)),
+                });
             }
-            this.emitFile({
-                type: "asset",
-                fileName: "libktx.wasm",
-                source: readFileSync(new URL("./libktx.wasm", import.meta.url)),
-            });
         },
     };
 }
@@ -73,14 +102,14 @@ function emitLibktxWasm(): Plugin {
 export default defineConfig({
     build: {
         lib: {
-            // formats has no libktx import, so consumers can load it without the WebAssembly.
+            // formats has no ris_ktx2 import, so consumers can load it without the WebAssembly.
             entry: {index: "src/index.ts", formats: "src/formats.ts"},
             formats: ["es"],
             fileName: (_format, entryName) => `${entryName}.js`,
         },
     },
     plugins: [
-        emitLibktxWasm(),
+        emitRisKtx2Wasm(),
         rejectNodeFilesystemInBrowserBuild(),
         dts(),
     ],
