@@ -3,20 +3,26 @@
 ## 0.6.0
 
 ### Breaking changes
-- The WebAssembly runtime is now built from `ris-ktx2-cpp`. `ris-ktx2/ris_ktx2.wasm` replaces `ris-ktx2/libktx.wasm`.
-- `TextureFormatInfo` and `getTextureFormatInfo()` are removed.
-- TypeScript naming conventions are adopted. Interfaces drop the `I` prefix, for example `IKtx2Texture` is now `Ktx2Texture` and `IKtxAstcParams` is now `KtxAstcParams`. Enumeration members are `PascalCase`, for example `KtxErrorCode.Success`. Format and data format enumerations use the libktx names, for example `KtxTranscodeFormat.BC1_OR_3` and `KtxDFTransfer.SRGB`.
-- `gpuUpload()` returns a non-zero `error` instead of throwing for unsupported formats or block sizes, like `glUpload()`.
+- `ris-ktx2/ris_ktx2.wasm` replaces `ris-ktx2/libktx.wasm`.
+- `TextureFormatInfo`, `getTextureFormatInfo()`, and `IKtx2Factory` are removed. Use `Ktx2Factory` instead of `IKtx2Factory`.
+- The remaining interfaces drop the `I` prefix.
+- Enum members are `PascalCase`, except in `VkFormat`, `KtxTranscodeFormat`, `KtxAstcBlockDimension`, and the data format descriptor enums.
+- `KtxTranscodeFormat.ASTC_4X4_RGBA` is renamed to `ASTC_4x4_RGBA`, and `KtxTranscodeFormat.NO_SELECTION` to `NOSELECTION`.
+- `gpuUpload()` returns a non-zero `KtxErrorCode` instead of throwing for unsupported formats, unsupported texture types, or invalid block sizes. It still throws when no device was set or the texture needs transcoding.
 
 ### Added
-- An opt-in multi-threaded WebAssembly build, `ris-ktx2/ris_ktx2_mt.wasm`, loaded with `initializeAsync({ threaded: true })`. It needs cross-origin isolation (COOP/COEP headers).
-- `glUpload()` and `gpuUpload()` use the native WebAssembly uploads. `gpuUpload()` also supports the `1d`, `3d`, and `cube-array` targets.
+- An opt-in multi-threaded WebAssembly build, `ris-ktx2/ris_ktx2_mt.wasm`, loaded with `initializeAsync({ threaded: true })`. It requires cross-origin isolation (COOP/COEP headers).
+- `gpuUpload()` supports 1D textures, 3D textures, and cubemap arrays.
 - `baseDepth`, `numDimensions`, and `generateMipmaps` in `KtxTextureCreateInfo`. `create()` accepts any `VkFormat`.
-- `KtxDFModel` and `KtxDFPrimaries`.
-- Texture properties `isCompressed`, `numDimensions`, `colorModel`, `primaries`, `premultipliedAlpha`, and `numComponents`, and methods `getRowPitch(level)` and `getImageSize(level)`.
+- `KtxDFModel` and `KtxDFPrimaries`, also exported from `ris-ktx2/formats`.
+- Texture properties `isCompressed`, `numDimensions`, `colorModel`, `primaries`, `premultipliedAlpha`, `numComponents`, `componentSize`, `elementSize`, `dataSizeUncompressed`, `orientation`, and `generateMipmaps`.
+- Video texture properties `isVideo`, `duration`, `timescale`, and `loopcount`.
+- Texture methods `getRowPitch()`, `getImageSize()`, and `getData()`.
+- `setOetf()` and `setPrimaries()` set the transfer function and color primaries.
+- `ktxError` on `KtxWebGLUploadResult` and `KtxWebGPUUploadResult`.
 
 ### Changed
-- `kvData` is updated by `addKVPairString`, `addKVPairByte`, and `deleteKVPair`.
+- `kvData` updates when `addKVPairString()`, `addKVPairByte()`, or `deleteKVPair()` changes key/value data.
 
 ## 0.5.0
 

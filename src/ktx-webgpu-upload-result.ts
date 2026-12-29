@@ -1,3 +1,5 @@
+import type {KtxErrorCode} from "./ktx-error-code";
+
 /**
  * Result of uploading a KTX texture to WebGPU.
  *
@@ -24,4 +26,11 @@ export interface KtxWebGPUUploadResult {
      * `"1d"`, `"2d"`, `"2d-array"`, `"3d"`, `"cube"`, or `"cube-array"`.
      */
     target: GPUTextureViewDimension;
+
+    /**
+     * libktx result of the upload. {@link KtxErrorCode.Success} on success.
+     *
+     * The same code as {@link KtxWebGPUUploadResult.error}.
+     */
+    ktxError: KtxErrorCode;
 }

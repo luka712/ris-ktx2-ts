@@ -12,6 +12,7 @@ import {KtxDFModel} from "./ktx-df-model";
 import {KtxDFPrimaries} from "./ktx-df-primaries";
 import type {
     ColorModel,
+    EmbindEnumValue,
     KtxErrorCode as RisKtxErrorCode,
     Primaries,
     RisKtx2Module,
@@ -49,11 +50,47 @@ const ASTC_QUALITY_VALUES: Record<KtxAstcQualityLevel, number> = {
     [KtxAstcQualityLevel.Exhaustive]: 100,
 };
 
+function findEmbindEnum<T extends EmbindEnumValue>(enums: object, value: number): T | undefined {
+    for (const entry of Object.values(enums) as unknown[]) {
+        if (entry !== null && typeof entry === "object" && "value" in entry && entry.value === value) {
+            return entry as T;
+        }
+    }
+    return undefined;
+}
+
 /**
  * Converts between this package's enumerations and `ris_ktx2` Embind values.
  * @internal
  */
 export class Mapper {
+    /**
+     * Maps a {@link KtxDFTransfer} to its `TransferFunction` Embind enum object.
+     * Logs and returns `undefined` for unknown values.
+     */
+    public static mapTransferFunctionToKtxLib(ktxLib: RisKtx2Module, oetf: KtxDFTransfer): TransferFunction | undefined {
+        const value = typeof oetf === "number" && KtxDFTransfer[oetf] !== undefined
+            ? findEmbindEnum<TransferFunction>(ktxLib.TransferFunction, oetf)
+            : undefined;
+        if (value === undefined) {
+            console.error("Unsupported transfer function: " + String(oetf));
+        }
+        return value;
+    }
+
+    /**
+     * Maps a {@link KtxDFPrimaries} to its `Primaries` Embind enum object.
+     * Logs and returns `undefined` for unknown values.
+     */
+    public static mapPrimariesToKtxLib(ktxLib: RisKtx2Module, primaries: KtxDFPrimaries): Primaries | undefined {
+        const value = typeof primaries === "number" && KtxDFPrimaries[primaries] !== undefined
+            ? findEmbindEnum<Primaries>(ktxLib.Primaries, primaries)
+            : undefined;
+        if (value === undefined) {
+            console.error("Unsupported primaries: " + String(primaries));
+        }
+        return value;
+    }
 
     /**
      * Validates a {@link VkFormat} for texture creation and returns its numeric Vulkan value.

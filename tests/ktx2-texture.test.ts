@@ -213,8 +213,8 @@ function createMockKtxTexture(overrides: Partial<MockTexture> = {}): MockTexture
         transcodeBasis: vi.fn(() => ({value: 0})),
         compressBasisEx: vi.fn(() => ({value: 0})),
         compressAstcEx: vi.fn(() => ({value: 0})),
-        glUpload: vi.fn(() => ({error: 0, object: GL_TEXTURE, target: 0x0DE1})),
-        wgpuUpload: vi.fn(() => ({error: 0, object: GPU_TEXTURE, target: "2d"})),
+        glUpload: vi.fn(() => ({error: 0, object: GL_TEXTURE, target: 0x0DE1, ktxError: {value: 0}})),
+        wgpuUpload: vi.fn(() => ({error: 0, object: GPU_TEXTURE, target: "2d", ktxError: {value: 0}})),
         decodeAstc: vi.fn(() => ({value: 0})),
         createCopy: vi.fn(),
         setImageFromMemory: vi.fn(() => ({value: 0})),
@@ -805,7 +805,7 @@ describe("Ktx2TextureImpl", () => {
             const native = createMockKtxTexture({needsTranscoding: false});
             const texture = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1));
 
-            expect(texture.glUpload()).toEqual({error: 0, object: GL_TEXTURE, target: 0x0DE1});
+            expect(texture.glUpload()).toEqual({error: 0, object: GL_TEXTURE, target: 0x0DE1, ktxError: KtxErrorCode.Success});
             expect(native.glUpload).toHaveBeenCalledOnce();
         });
 
@@ -817,6 +817,7 @@ describe("Ktx2TextureImpl", () => {
 
             const result = texture.glUpload();
             expect(result.error).toBe(0x0500);
+            expect(result.ktxError).toBe(KtxErrorCode.NotFound);
             expect(result.object).toBeUndefined();
             expect(result.target).toBe(0);
         });
@@ -856,7 +857,7 @@ describe("Ktx2TextureImpl", () => {
             const result = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1)).gpuUpload({textureUsage: 0x04});
 
             expect(native.wgpuUpload).toHaveBeenCalledWith(gpu, 0x04);
-            expect(result).toEqual({error: 0, object: GPU_TEXTURE, target: "2d"});
+            expect(result).toEqual({error: 0, object: GPU_TEXTURE, target: "2d", ktxError: KtxErrorCode.Success});
         });
 
         it("passes usage 0 when no textureUsage is given", () => {
@@ -872,7 +873,7 @@ describe("Ktx2TextureImpl", () => {
             Ktx2TextureImpl.gpuDevice = device() as unknown as GPUDevice;
             for (const target of ["1d", "2d", "2d-array", "3d", "cube", "cube-array"]) {
                 const native = createMockKtxTexture({needsTranscoding: false});
-                native.wgpuUpload.mockReturnValue({error: 0, object: GPU_TEXTURE, target});
+                native.wgpuUpload.mockReturnValue({error: 0, object: GPU_TEXTURE, target, ktxError: {value: 0}});
                 expect(new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1)).gpuUpload().target).toBe(target);
             }
         });
@@ -885,6 +886,7 @@ describe("Ktx2TextureImpl", () => {
 
             const result = texture.gpuUpload();
             expect(result.error).toBe(16);
+            expect(result.ktxError).toBe(KtxErrorCode.UnsupportedTextureType);
             expect(result.object).toBeUndefined();
             expect(result.target).toBe("2d");
         });

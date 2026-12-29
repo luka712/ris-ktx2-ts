@@ -8,6 +8,11 @@ describe("ris-ktx2/formats", () => {
         expect(formats.KtxTranscodeFormat.BC7_RGBA).toBeDefined();
     });
 
+    it("exports the data format descriptor enumerations", () => {
+        expect(formats.KtxDFModel).toBe(index.KtxDFModel);
+        expect(formats.KtxDFPrimaries).toBe(index.KtxDFPrimaries);
+    });
+
     it("does not export the libktx-backed factory", () => {
         expect("Ktx2Factory" in formats).toBe(false);
     });

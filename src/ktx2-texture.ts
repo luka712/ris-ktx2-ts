@@ -108,10 +108,13 @@ export interface Ktx2Texture {
      * `ktxTexture2.pDfd`. Word 0 is `dfdTotalSize`, the DFD size in bytes,
      * followed by the descriptor blocks.
      *
-     * A copy read from the file at load time. Unlike libktx, it does not
+     * A copy read from the file at load time, or from the native texture
+     * after a successful {@link Ktx2Texture.setOetf} or
+     * {@link Ktx2Texture.setPrimaries}. Unlike libktx, it does not
      * change after {@link Ktx2Texture.compressBasis},
      * {@link Ktx2Texture.transcodeBasis}, or the other compress calls.
-     * Empty for textures from {@link Ktx2Factory.create}.
+     * Empty for textures from {@link Ktx2Factory.create} until one of those
+     * setters is called.
      */
     readonly dfd: Uint32Array;
 
@@ -218,6 +221,36 @@ export interface Ktx2Texture {
     readonly oetf: KtxDFTransfer;
 
     /**
+     * Sets the transfer function (OETF) in the texture's data format
+     * descriptor, like libktx `ktxTexture2_SetOETF`
+     * (`ktxTexture2_SetTransferFunction`).
+     *
+     * Updates {@link Ktx2Texture.oetf} and {@link Ktx2Texture.dfd}. Does not
+     * change {@link Ktx2Texture.vkFormat} or the image data.
+     *
+     * @param oetf - The transfer function to set.
+     * @returns {@link KtxErrorCode.Success}, or
+     * {@link KtxErrorCode.InvalidOperation} when the transfer function is
+     * incompatible with {@link Ktx2Texture.vkFormat} (for example
+     * {@link KtxDFTransfer.SRGB} on a linear format that has an sRGB
+     * variant). Returns {@link KtxErrorCode.InvalidValue} for an unknown
+     * transfer function.
+     */
+    setOetf(oetf: KtxDFTransfer): KtxErrorCode;
+
+    /**
+     * Sets the color primaries in the texture's data format descriptor, like
+     * libktx `ktxTexture2_SetPrimaries`.
+     *
+     * Updates {@link Ktx2Texture.primaries} and {@link Ktx2Texture.dfd}.
+     *
+     * @param primaries - The color primaries to set.
+     * @returns {@link KtxErrorCode.Success}, or
+     * {@link KtxErrorCode.InvalidValue} for unknown primaries.
+     */
+    setPrimaries(primaries: KtxDFPrimaries): KtxErrorCode;
+
+    /**
      * Whether the texture uses a block-compressed format, as reported by
      * `ktxTexture.isCompressed`.
      */
@@ -252,6 +285,108 @@ export interface Ktx2Texture {
      * `RGBA8`).
      */
     readonly numComponents: number;
+
+    /**
+     * Whether mipmaps should be generated for the texture when it is loaded
+     * into a 3D API, as reported by `ktxTexture.generateMipmaps`.
+     *
+     * For loaded textures this is `true` when the KTX2 header `levelCount`
+     * is `0`.
+     */
+    readonly generateMipmaps: boolean;
+
+    /**
+     * Orientation of the logical texture axes, like libktx
+     * `ktxTexture.orientation`. One character per dimension, for example
+     * `rd` (right, down).
+     *
+     * Read from the current `KTXorientation` key/value pair, so it reflects
+     * edits made with {@link Ktx2Texture.addKVPairString},
+     * {@link Ktx2Texture.addKVPairByte}, and {@link Ktx2Texture.deleteKVPair}.
+     * Without that key, the default is `r`, `rd`, or `rdo` for 1D, 2D, or 3D
+     * textures.
+     */
+    readonly orientation: string;
+
+    /**
+     * Whether the texture is a video texture, like libktx
+     * `ktxTexture2.isVideo`.
+     *
+     * `true` for an array texture with a `KTXanimData` key/value pair.
+     * Reflects edits to that pair.
+     */
+    readonly isVideo: boolean;
+
+    /**
+     * Duration between frames of the video texture, in
+     * {@link Ktx2Texture.timescale} units, like libktx
+     * `ktxTexture2.duration`.
+     *
+     * Read from the current `KTXanimData` key/value pair (12 bytes: three
+     * little-endian `Uint32` fields). `0` when the texture is not a video
+     * texture.
+     */
+    readonly duration: number;
+
+    /**
+     * Timescale of the video texture (units per second), like libktx
+     * `ktxTexture2.timescale`.
+     *
+     * Read from the current `KTXanimData` key/value pair. `0` when the
+     * texture is not a video texture.
+     */
+    readonly timescale: number;
+
+    /**
+     * Number of times the video texture loops, like libktx
+     * `ktxTexture2.loopcount`. `0` means it loops forever.
+     *
+     * Read from the current `KTXanimData` key/value pair. Also `0` when the
+     * texture is not a video texture.
+     */
+    readonly loopcount: number;
+
+    /**
+     * Size in bytes of the image data without Zstandard or ZLIB
+     * supercompression, like libktx `ktxTexture_GetDataSizeUncompressed`.
+     *
+     * For Basis Universal data this is the same as
+     * {@link Ktx2Texture.dataSize}.
+     */
+    readonly dataSizeUncompressed: number;
+
+    /**
+     * Size in bytes of one element of the texture's images, like libktx
+     * `ktxTexture_GetElementSize`.
+     *
+     * An element is one texel for uncompressed formats (`4` for `RGBA8`) and
+     * one block for block-compressed formats (`16` for `BC7`).
+     */
+    readonly elementSize: number;
+
+    /**
+     * Size in bytes of one component of the texture format, as reported by
+     * libktx `ktxTexture2_GetComponentInfo`.
+     *
+     * `1` for `RGBA8`. For block-compressed formats this is the size
+     * reported for a DFD sample. `0` for packed formats such as
+     * `A2B10G10R10`, or when libktx reports no component information.
+     *
+     * @see {@link Ktx2Texture.numComponents}
+     */
+    readonly componentSize: number;
+
+    /**
+     * Returns a copy of the whole image data buffer, like libktx
+     * `ktxTexture_GetData`.
+     *
+     * Contains every level, layer, and face as currently stored, including
+     * compressed or supercompressed data. Use
+     * {@link Ktx2Texture.getImageOffset} to find one image in it.
+     *
+     * @returns A copy of the bytes. Empty when the texture has no storage.
+     */
+    getData(): Uint8Array;
 
     /**
      * Transcodes Basis Universal data to a GPU block format or to RGBA32.

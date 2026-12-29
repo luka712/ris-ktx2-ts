@@ -1,3 +1,5 @@
+import type {KtxErrorCode} from "./ktx-error-code";
+
 /**
  * Result of uploading a KTX texture to WebGL.
  *
@@ -25,4 +27,12 @@ export interface KtxWebGLUploadResult {
      * `0` if the upload failed before a target was chosen.
      */
     target: GLenum;
+
+    /**
+     * libktx result of the upload. {@link KtxErrorCode.Success} on success.
+     *
+     * When WebGL or libktx reports an error, {@link KtxWebGLUploadResult.error}
+     * is a WebGL error and this is the libktx error code.
+     */
+    ktxError: KtxErrorCode;
 }

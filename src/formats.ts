@@ -12,6 +12,8 @@ export * from "./ktx-transcode-format";
 export * from "./ktx-transcode-flags";
 export * from "./ktx-supercompression-scheme";
 export * from "./ktx-df-transfer";
+export * from "./ktx-df-model";
+export * from "./ktx-df-primaries";
 export * from "./ktx-error-code";
 export * from "./ktx-astc-block-dimension";
 export * from "./ktx-astc-encoder-mode";

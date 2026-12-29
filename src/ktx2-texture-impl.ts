@@ -118,7 +118,7 @@ export class Ktx2TextureImpl implements Ktx2Texture {
     private arrayTexture = false;
     private cubemapTexture = false;
     private depth = 0;
-    private elementSize = 1;
+    private headerTypeSize = 1;
 
     /**
      * Wraps a native libktx texture.
@@ -144,7 +144,7 @@ export class Ktx2TextureImpl implements Ktx2Texture {
             this.arrayTexture = data.arrayTexture;
             this.cubemapTexture = data.cubemapTexture;
             this.depth = data.depth;
-            this.elementSize = data.elementSize;
+            this.headerTypeSize = data.headerTypeSize;
             this.levelIndexEntries = data.levelIndexEntries;
             this.keyValueData = { ...data.keyValueData };
             this.dfdData = data.dfdData;
@@ -153,7 +153,7 @@ export class Ktx2TextureImpl implements Ktx2Texture {
         } else if (ArrayBuffer.isView(data)) {
             // File bytes: read the header (little-endian).
             const header = new DataView(data.buffer, data.byteOffset, data.byteLength);
-            this.elementSize = header.getUint32(TYPE_SIZE_OFFSET, true);
+            this.headerTypeSize = header.getUint32(TYPE_SIZE_OFFSET, true);
             this.depth = header.getUint32(PIXEL_DEPTH_OFFSET, true);
             this.layerCount = header.getUint32(LAYER_COUNT_OFFSET, true);
             this.arrayTexture = this.layerCount !== 0;
@@ -174,7 +174,7 @@ export class Ktx2TextureImpl implements Ktx2Texture {
             this.cubemapTexture = createInfo.isCubemap ?? false;
             const depth = createInfo.baseDepth ?? 1;
             this.depth = depth > 1 || createInfo.numDimensions === 3 ? depth : 0;
-            this.elementSize = 1;
+            this.headerTypeSize = 1;
         }
     }
 
@@ -280,7 +280,7 @@ export class Ktx2TextureImpl implements Ktx2Texture {
 
     /** @inheritdoc */
     public get typeSize(): number {
-        return this.elementSize;
+        return this.headerTypeSize;
     }
 
     /** @inheritdoc */
@@ -354,6 +354,42 @@ export class Ktx2TextureImpl implements Ktx2Texture {
     }
 
     /** @inheritDoc */
+    public setOetf(oetf: KtxDFTransfer): KtxErrorCode {
+        const value = Mapper.mapTransferFunctionToKtxLib(this.ktxLib, oetf);
+        if (value === undefined) {
+            return KtxErrorCode.InvalidValue;
+        }
+        const errorCode = Mapper.mapErrorCodeFromKtxLib(this.ktxTexture.setTransferFunction(value));
+        if (errorCode === KtxErrorCode.Success) {
+            this.dfdData = this.readNativeDfd();
+        }
+        return errorCode;
+    }
+
+    /** @inheritDoc */
+    public setPrimaries(primaries: KtxDFPrimaries): KtxErrorCode {
+        const value = Mapper.mapPrimariesToKtxLib(this.ktxLib, primaries);
+        if (value === undefined) {
+            return KtxErrorCode.InvalidValue;
+        }
+        const errorCode = Mapper.mapErrorCodeFromKtxLib(this.ktxTexture.setPrimaries(value));
+        if (errorCode === KtxErrorCode.Success) {
+            this.dfdData = this.readNativeDfd();
+        }
+        return errorCode;
+    }
+
+    private readNativeDfd(): Uint32Array {
+        const bytes = this.ktxTexture.getDfd();
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const dfd = new Uint32Array(bytes.byteLength / 4);
+        for (let i = 0; i < dfd.length; i++) {
+            dfd[i] = view.getUint32(i * 4, true);
+        }
+        return dfd;
+    }
+
+    /** @inheritDoc */
     public get isCompressed(): boolean {
         return this.ktxTexture.isCompressed();
     }
@@ -381,6 +417,74 @@ export class Ktx2TextureImpl implements Ktx2Texture {
     /** @inheritDoc */
     public get numComponents(): number {
         return this.ktxTexture.getNumComponents();
+    }
+
+    /** @inheritDoc */
+    public get generateMipmaps(): boolean {
+        return this.ktxTexture.getGenerateMipmaps();
+    }
+
+    // libktx reads orientation and video info from the key/value data only
+    // when a file is loaded. Read the current key/value data so edits and
+    // copies are reflected. libktx 4.4.2 also stores a pointer instead of the
+    // KTXanimData values, so decode those bytes here.
+    /** @inheritDoc */
+    public get orientation(): string {
+        const orientation = this.findKeyValue(Ktx2TextureImpl.ORIENTATION_KEY);
+        return orientation ?? "rdo".slice(0, this.ktxTexture.getNumDimensions());
+    }
+
+    private readAnimData(): Uint8Array | null {
+        if (!this.ktxTexture.isArray()) {
+            return null;
+        }
+        const data = this.ktxTexture.findValue(Ktx2TextureImpl.ANIMDATA_KEY);
+        return data !== null && data.byteLength === 12 ? data : null;
+    }
+
+    private readAnimField(offset: number): number {
+        const data = this.readAnimData();
+        return data === null ? 0 : new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(offset, true);
+    }
+
+    /** @inheritDoc */
+    public get isVideo(): boolean {
+        return this.readAnimData() !== null;
+    }
+
+    /** @inheritDoc */
+    public get duration(): number {
+        return this.readAnimField(0);
+    }
+
+    /** @inheritDoc */
+    public get timescale(): number {
+        return this.readAnimField(4);
+    }
+
+    /** @inheritDoc */
+    public get loopcount(): number {
+        return this.readAnimField(8);
+    }
+
+    /** @inheritDoc */
+    public get dataSizeUncompressed(): number {
+        return this.ktxTexture.getDataSizeUncompressed();
+    }
+
+    /** @inheritDoc */
+    public get elementSize(): number {
+        return this.ktxTexture.getElementSize();
+    }
+
+    /** @inheritDoc */
+    public get componentSize(): number {
+        return this.ktxTexture.getComponentInfo()?.componentSize ?? 0;
+    }
+
+    /** @inheritDoc */
+    public getData(): Uint8Array {
+        return this.ktxTexture.getData();
     }
 
     /** @inheritDoc */
@@ -646,7 +750,7 @@ export class Ktx2TextureImpl implements Ktx2Texture {
 
             const previous = this.ktxTexture;
             this.ktxTexture = destTexture;
-            this.elementSize = 2;
+            this.headerTypeSize = 2;
             this.scheme = KtxSupercompressionScheme.None;
             this.supercompressionData = new Uint8Array(0);
             previous.delete?.();
@@ -750,8 +854,8 @@ export class Ktx2TextureImpl implements Ktx2Texture {
         if (this.needsTranscoding) {
             throw new Error("glUpload: the texture holds Basis Universal data. Call transcodeBasis first.");
         }
-        const {error, object, target} = this.ktxTexture.glUpload();
-        return {error, object: object ?? undefined, target};
+        const {error, object, target, ktxError} = this.ktxTexture.glUpload();
+        return {error, object: object ?? undefined, target, ktxError: Mapper.mapErrorCodeFromKtxLib(ktxError)};
     }
 
     /** @inheritDoc */
@@ -762,8 +866,8 @@ export class Ktx2TextureImpl implements Ktx2Texture {
         if (this.needsTranscoding) {
             throw new Error("gpuUpload: the texture holds Basis Universal data. Call transcodeBasis first.");
         }
-        const {error, object, target} = this.ktxTexture.wgpuUpload(Ktx2TextureImpl.gpuDevice, params.textureUsage ?? 0);
-        return {error, object: object ?? undefined, target};
+        const {error, object, target, ktxError} = this.ktxTexture.wgpuUpload(Ktx2TextureImpl.gpuDevice, params.textureUsage ?? 0);
+        return {error, object: object ?? undefined, target, ktxError: Mapper.mapErrorCodeFromKtxLib(ktxError)};
     }
 
     /** @inheritDoc */
