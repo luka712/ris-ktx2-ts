@@ -44,7 +44,9 @@
   },
   "files": [
     "dist",
-    "src",
+    "!dist/create-ktx-module-async.d.ts",
+    "!dist/ktx2-texture-impl.d.ts",
+    "!dist/mapper.d.ts",
     "LICENSE",
     "LICENSES",
     "THIRD_PARTY_NOTICES.md",
