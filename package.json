@@ -1,7 +1,7 @@
 {
   "name": "ris-ktx2",
-  "version": "0.5.0",
-  "description": "Browser TypeScript library for loading, creating, and transcoding KTX2 textures, including the interfaces, enumerations, and texture-format helpers.",
+  "version": "0.6.0",
+  "description": "Browser TypeScript library for loading, creating, and transcoding KTX2 textures, including the interfaces and enumerations.",
   "type": "module",
   "author": "Luka Erkapic <erkapic.luka.dev@gmail.com>",
   "license": "MIT",
@@ -39,16 +39,12 @@
       "import": "./dist/formats.js",
       "default": "./dist/formats.js"
     },
-    "./libktx.wasm": "./dist/libktx.wasm"
+    "./ris_ktx2.wasm": "./dist/ris_ktx2.wasm",
+    "./ris_ktx2_mt.wasm": "./dist/ris_ktx2_mt.wasm"
   },
   "files": [
     "dist",
     "src",
-    "libktx.js",
-    "libktx.mjs",
-    "libktx.d.mts",
-    "libktx.wasm",
-    "scripts/make-libktx-module.mjs",
     "LICENSE",
     "LICENSES",
     "THIRD_PARTY_NOTICES.md",
@@ -59,12 +55,10 @@
     "access": "public"
   },
   "scripts": {
-    "build:glue": "node scripts/make-libktx-module.mjs",
-    "build:libktx": "bash scripts/build-libktx.sh && npm run build:glue",
-    "build": "npm run build:glue && tsc && vite build",
+    "build": "tsc && vite build",
     "smoke:no-eval": "node --disallow-code-generation-from-strings scripts/smoke-no-eval.mjs",
     "clean": "rm -rf dist",
-    "test": "node scripts/make-libktx-module.mjs --check && vitest run",
+    "test": "vitest run",
     "docs": "typedoc --options typedoc.json",
     "example:webgl": "vite --config examples/webgl/vite.config.ts",
     "example:webgl-compact-format": "vite --config examples/webgl-compact-format/vite.config.ts",

@@ -23,7 +23,7 @@ const {Ktx2Factory, KtxAstcBlockDimension, KtxAstcQualityLevel, KtxErrorCode, Kt
     await import(pathToFileURL(resolve(dist, "index.js")).href);
 
 const factory = new Ktx2Factory();
-await factory.initializeAsync({wasmBinary: readFileSync(resolve(dist, "libktx.wasm"))});
+await factory.initializeAsync({wasmBinary: readFileSync(resolve(dist, "ris_ktx2.wasm"))});
 
 function check(what, ok) {
     console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -36,8 +36,8 @@ const pixels = new Uint8Array(64 * 64 * 4).map((_, i) => (i * 7) & 255);
 
 // ASTC compression, key/value data, writing and reading back a file.
 const astc = factory.create({baseWidth: 64, baseHeight: 64});
-check("setImageFromMemory", astc.setImageFromMemory(0, 0, 0, pixels) === KtxErrorCode.SUCCESS);
-check("compressAstc", astc.compressAstc({blockDimension: KtxAstcBlockDimension.D6x6, qualityLevel: KtxAstcQualityLevel.FASTEST}) === KtxErrorCode.SUCCESS);
+check("setImageFromMemory", astc.setImageFromMemory(0, 0, 0, pixels) === KtxErrorCode.Success);
+check("compressAstc", astc.compressAstc({blockDimension: KtxAstcBlockDimension.D6x6, qualityLevel: KtxAstcQualityLevel.Fastest}) === KtxErrorCode.Success);
 astc.addKVPairString("key", "value");
 const file = astc.writeToMemory();
 const reloaded = factory.createFromBuffer(file);
@@ -46,6 +46,6 @@ check("write, reload and read kvData", reloaded.baseWidth === 64 && reloaded.kvD
 // Basis compression and transcoding.
 const basis = factory.create({baseWidth: 64, baseHeight: 64});
 basis.setImageFromMemory(0, 0, 0, pixels);
-check("compressBasis", basis.compressBasis({uastc: false, compressionLevel: 1, qualityLevel: 32}) === KtxErrorCode.SUCCESS);
-check("transcodeBasis", basis.transcodeBasis(KtxTranscodeFormat.RGBA32, 0) === KtxErrorCode.SUCCESS);
+check("compressBasis", basis.compressBasis({uastc: false, compressionLevel: 1, qualityLevel: 32}) === KtxErrorCode.Success);
+check("transcodeBasis", basis.transcodeBasis(KtxTranscodeFormat.RGBA32, 0) === KtxErrorCode.Success);
 check("getImage", basis.getImage(0, 0, 0).length === 64 * 64 * 4);

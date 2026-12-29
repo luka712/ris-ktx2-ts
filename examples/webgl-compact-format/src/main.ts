@@ -1,6 +1,6 @@
 // Converts a PNG to the packed WebGL2 formats and draws each result with glUpload.
 import {
-    type IKtx2Texture,
+    type Ktx2Texture,
     Ktx2Factory,
     KtxErrorCode,
     VkFormat,
@@ -10,7 +10,7 @@ import {createDrawProgram, createGl, drawTexture, maxChannelError} from "./gl";
 import {glTargetName, kb, setText, setTexInfo} from "./ui";
 
 function check(code: KtxErrorCode, what: string): void {
-    if (code !== KtxErrorCode.SUCCESS) throw new Error(`${what} failed: ${KtxErrorCode[code]}`);
+    if (code !== KtxErrorCode.Success) throw new Error(`${what} failed: ${KtxErrorCode[code]}`);
 }
 
 function expand4(value: number): number {
@@ -66,13 +66,13 @@ interface FrameDraw {
     gl: WebGL2RenderingContext;
     program: WebGLProgram;
     texture: WebGLTexture;
-    ktx: IKtx2Texture;
+    ktx: Ktx2Texture;
 }
 
 const draws: FrameDraw[] = [];
 
 for (const entry of formats) {
-    const texture: IKtx2Texture = factory.create({
+    const texture: Ktx2Texture = factory.create({
         baseWidth: pixels.width,
         baseHeight: pixels.height,
         vkFormat: VkFormat.R8G8B8A8_UNORM,

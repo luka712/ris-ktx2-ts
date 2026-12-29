@@ -4,7 +4,7 @@ import * as index from "../src/index";
 
 describe("ris-ktx2/formats", () => {
     it("exports the WASM-free API", () => {
-        expect(formats.TextureFormatInfo.fromVkFormat(formats.VkFormat.R8G8B8A8_UNORM)).toBeDefined();
+        expect(formats.VkFormat.R8G8B8A8_UNORM).toBeDefined();
         expect(formats.KtxTranscodeFormat.BC7_RGBA).toBeDefined();
     });
 

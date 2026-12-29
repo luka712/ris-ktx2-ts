@@ -1,5 +1,5 @@
 import {afterEach, describe, it, expect, vi} from "vitest";
-import {Ktx2Texture} from "../src/Ktx2Texture";
+import {Ktx2TextureImpl} from "../src/ktx2-texture-impl";
 import {
     KtxAstcQualityLevel,
     KtxAstcBlockDimension,
@@ -8,11 +8,12 @@ import {
     KtxTranscodeFlags,
     KtxTranscodeFormat,
     KtxUastcFlags,
-    TextureFormatInfo,
     VkFormat,
-    type IKtxBasisParams,
-    type IKtxTextureCreateInfo,
+    type KtxBasisParams,
+    type KtxTextureCreateInfo,
     KtxDFTransfer,
+    KtxDFModel,
+    KtxDFPrimaries,
 } from "../src";
 
 type MockTexture = {
@@ -20,22 +21,31 @@ type MockTexture = {
     baseHeight: number;
     dataSize: number;
     vkFormat: VkFormat;
-    needsTranscoding: boolean;
+    needsTranscoding: any;
     getImage: ReturnType<typeof vi.fn>;
     transcodeBasis: ReturnType<typeof vi.fn>;
-    compressBasis: ReturnType<typeof vi.fn>;
-    compressAstc: ReturnType<typeof vi.fn>;
+    compressBasisEx: ReturnType<typeof vi.fn>;
+    compressAstcEx: ReturnType<typeof vi.fn>;
     glUpload: ReturnType<typeof vi.fn>;
+    wgpuUpload: ReturnType<typeof vi.fn>;
     decodeAstc: ReturnType<typeof vi.fn>;
     createCopy: ReturnType<typeof vi.fn>;
     setImageFromMemory: ReturnType<typeof vi.fn>;
     writeToMemory: ReturnType<typeof vi.fn>;
-    deflateZLIB: ReturnType<typeof vi.fn>;
+    deflateZlib: ReturnType<typeof vi.fn>;
     deflateZstd: ReturnType<typeof vi.fn>;
     addKVPairString: ReturnType<typeof vi.fn>;
-    addKVPairByte: ReturnType<typeof vi.fn>;
+    addKVPair: ReturnType<typeof vi.fn>;
     deleteKVPair: ReturnType<typeof vi.fn>;
-    findKeyValue: ReturnType<typeof vi.fn>;
+    findValue: ReturnType<typeof vi.fn>;
+    isCompressed?: ReturnType<typeof vi.fn>;
+    getNumDimensions?: ReturnType<typeof vi.fn>;
+    getColorModel?: ReturnType<typeof vi.fn>;
+    getPrimaries?: ReturnType<typeof vi.fn>;
+    getPremultipliedAlpha?: ReturnType<typeof vi.fn>;
+    getNumComponents?: ReturnType<typeof vi.fn>;
+    getRowPitch?: ReturnType<typeof vi.fn>;
+    getImageSize?: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
 };
 
@@ -48,7 +58,7 @@ class BasisParams {
     noSSE?: boolean;
     qualityLevel?: number;
     threadCount?: number;
-    uastcFlags?: {value: number};
+    uastcFlags?: number;
     normalMap?: boolean;
     inputSwizzle?: string;
     deleted = false;
@@ -80,16 +90,18 @@ function embindEnum(values: Record<string, number>): Record<string, {value: numb
     return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, {value: v}]));
 }
 
+/** Embind enum objects of `ris_ktx2`, keyed by the PascalCase member names. */
 const ASTC_ENUMS = {
-    pack_astc_block_dimension: embindEnum(Object.fromEntries(
+    AstcBlockDimension: embindEnum(Object.fromEntries(
         Object.keys(KtxAstcBlockDimension).filter(k => isNaN(Number(k)))
-            .map(k => [k, KtxAstcBlockDimension[k as keyof typeof KtxAstcBlockDimension]]),
+            .map(k => [k, KtxAstcBlockDimension[k as keyof typeof KtxAstcBlockDimension] as number]),
     )),
-    pack_astc_encoder_mode: embindEnum({DEFAULT: 0, LDR: 1, HDR: 2}),
-    pack_astc_quality_levels: embindEnum({FASTEST: 0, FAST: 10, MEDIUM: 60, THOROUGH: 98, EXHAUSTIVE: 100}),
+    AstcEncoderMode: embindEnum({Default: 0, Ldr: 1, Hdr: 2}),
+    AstcQualityLevel: embindEnum({Fastest: 0, Fast: 10, Medium: 60, Thorough: 98, Exhaustive: 100}),
 };
 
 const GL_TEXTURE = {name: "webgl-texture"};
+const GPU_TEXTURE = {label: "gpu-texture"};
 
 /** A KTX2 header is 80 bytes, followed by a 24-byte level index per mip level. */
 function headerWithLevels(numLevels: number): Uint8Array {
@@ -191,7 +203,7 @@ function headerWithDfd(
 }
 
 function createMockKtxTexture(overrides: Partial<MockTexture> = {}): MockTexture {
-    return {
+    const mock = {
         baseWidth: 512,
         baseHeight: 256,
         dataSize: 131072,
@@ -199,30 +211,50 @@ function createMockKtxTexture(overrides: Partial<MockTexture> = {}): MockTexture
         needsTranscoding: true,
         getImage: vi.fn(() => new Uint8Array([1, 2, 3])),
         transcodeBasis: vi.fn(() => ({value: 0})),
-        compressBasis: vi.fn(() => ({value: 0})),
-        compressAstc: vi.fn(() => ({value: 0})),
+        compressBasisEx: vi.fn(() => ({value: 0})),
+        compressAstcEx: vi.fn(() => ({value: 0})),
         glUpload: vi.fn(() => ({error: 0, object: GL_TEXTURE, target: 0x0DE1})),
+        wgpuUpload: vi.fn(() => ({error: 0, object: GPU_TEXTURE, target: "2d"})),
         decodeAstc: vi.fn(() => ({value: 0})),
         createCopy: vi.fn(),
         setImageFromMemory: vi.fn(() => ({value: 0})),
         writeToMemory: vi.fn(() => new Uint8Array([9])),
-        deflateZLIB: vi.fn(() => ({value: 0})),
+        deflateZlib: vi.fn(() => ({value: 0})),
         deflateZstd: vi.fn(() => ({value: 0})),
         addKVPairString: vi.fn(() => ({value: 0})),
-        addKVPairByte: vi.fn(() => ({value: 0})),
+        addKVPair: vi.fn(() => ({value: 0})),
         deleteKVPair: vi.fn(),
-        findKeyValue: vi.fn(() => null),
+        findValue: vi.fn(() => null),
+        isCompressed: vi.fn(() => false),
+        getNumDimensions: vi.fn(() => 2),
+        getColorModel: vi.fn(() => ({value: KtxDFModel.RGBSDA})),
+        getPrimaries: vi.fn(() => ({value: KtxDFPrimaries.BT709})),
+        getPremultipliedAlpha: vi.fn(() => false),
+        getNumComponents: vi.fn(() => 4),
+        getRowPitch: vi.fn(() => 2048),
+        getImageSize: vi.fn(() => 524288),
         delete: vi.fn(),
         ...overrides,
-    };
+    } as MockTexture;
+    if (typeof mock.needsTranscoding === "boolean") {
+        const value = mock.needsTranscoding;
+        mock.needsTranscoding = vi.fn(() => value);
+    }
+    Object.assign(mock, {
+        getWidth(this: MockTexture) { return this.baseWidth; },
+        getHeight(this: MockTexture) { return this.baseHeight; },
+        getDataSize(this: MockTexture) { return this.dataSize; },
+        getVkFormat(this: MockTexture) { return this.vkFormat; },
+    });
+    return mock;
 }
 
 function createMockKtxLib() {
     return {
-        basisParams: BasisParams,
-        astcParams: AstcParams,
+        BasisParams,
+        AstcParams,
         ...ASTC_ENUMS,
-        TranscodeTarget: {
+        TranscodeFormat: {
             BC7_RGBA: "bc7",
             ASTC_4x4_RGBA: "astc",
             BC3_RGBA: "bc3",
@@ -234,8 +266,8 @@ function createMockKtxLib() {
             BC1_OR_3: "bc1or3",
             BC4_R: "bc4",
             BC5_RG: "bc5",
-            EAC_R11: "eac-r11",
-            EAC_RG11: "eac-rg11",
+            ETC2_EAC_R11: "eac-r11",
+            ETC2_EAC_RG11: "eac-rg11",
             RGB565: "rgb565",
             BGR565: "bgr565",
             RGBA4444: "rgba4444",
@@ -248,13 +280,13 @@ function createMockKtxLib() {
 
 function createTexture(
     native: MockTexture = createMockKtxTexture(),
-    data: ArrayBufferView | IKtxTextureCreateInfo | Ktx2Texture = headerWithLevels(10),
+    data: ArrayBufferView | KtxTextureCreateInfo | Ktx2TextureImpl = headerWithLevels(10),
     filePath?: string,
 ) {
-    return new Ktx2Texture(createMockKtxLib(), native, data, filePath);
+    return new Ktx2TextureImpl(createMockKtxLib(), native, data, filePath);
 }
 
-describe("Ktx2Texture", () => {
+describe("Ktx2TextureImpl", () => {
     describe("constructor", () => {
         it("reads dimensions, size, format, and file path from the native texture", () => {
             const native = createMockKtxTexture({
@@ -342,7 +374,7 @@ describe("Ktx2Texture", () => {
             expect(omitted.numLevels).toBe(0);
         });
 
-        it("copies numLevels when data is another Ktx2Texture", () => {
+        it("copies numLevels when data is another Ktx2TextureImpl", () => {
             const native = createMockKtxTexture();
             const original = createTexture(native, headerWithLevels(6), "cat.ktx2");
             const copyNative = createMockKtxTexture({baseWidth: 32, baseHeight: 16});
@@ -350,7 +382,7 @@ describe("Ktx2Texture", () => {
 
             const copy = original.createCopy();
 
-            expect(copy).toBeInstanceOf(Ktx2Texture);
+            expect(copy).toBeInstanceOf(Ktx2TextureImpl);
             expect(copy.numLevels).toBe(6);
             expect(copy.filePath).toBe("cat.ktx2");
             expect(copy.baseWidth).toBe(32);
@@ -398,7 +430,7 @@ describe("Ktx2Texture", () => {
     describe("transcodeBasis", () => {
         const formats: Array<[KtxTranscodeFormat, string]> = [
             [KtxTranscodeFormat.BC7_RGBA, "bc7"],
-            [KtxTranscodeFormat.ASTC_4X4_RGBA, "astc"],
+            [KtxTranscodeFormat.ASTC_4x4_RGBA, "astc"],
             [KtxTranscodeFormat.BC3_RGBA, "bc3"],
             [KtxTranscodeFormat.ETC2_RGBA, "etc2"],
             [KtxTranscodeFormat.RGBA32, "rgba32"],
@@ -415,9 +447,9 @@ describe("Ktx2Texture", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
 
-            const code = texture.transcodeBasis(format, KtxTranscodeFlags.NONE);
+            const code = texture.transcodeBasis(format, KtxTranscodeFlags.None);
 
-            expect(code).toBe(KtxErrorCode.SUCCESS);
+            expect(code).toBe(KtxErrorCode.Success);
             expect(native.transcodeBasis).toHaveBeenCalledWith(target, 0);
         });
 
@@ -427,46 +459,46 @@ describe("Ktx2Texture", () => {
 
             texture.transcodeBasis(
                 KtxTranscodeFormat.BC7_RGBA,
-                KtxTranscodeFlags.TRANSCODE_ALPHA_DATA_TO_OPAQUE_FORMATS,
+                KtxTranscodeFlags.TranscodeAlphaDataToOpaqueFormats,
             );
 
             expect(native.transcodeBasis).toHaveBeenCalledWith("bc7", 4);
         });
 
-        it("passes HIGH_QUALITY and combined flags", () => {
+        it("passes HighQuality and combined flags", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
 
-            texture.transcodeBasis(KtxTranscodeFormat.BC3_RGBA, KtxTranscodeFlags.HIGH_QUALITY);
+            texture.transcodeBasis(KtxTranscodeFormat.BC3_RGBA, KtxTranscodeFlags.HighQuality);
             texture.transcodeBasis(
                 KtxTranscodeFormat.BC3_RGBA,
-                KtxTranscodeFlags.HIGH_QUALITY | KtxTranscodeFlags.TRANSCODE_ALPHA_DATA_TO_OPAQUE_FORMATS,
+                KtxTranscodeFlags.HighQuality | KtxTranscodeFlags.TranscodeAlphaDataToOpaqueFormats,
             );
 
             expect(native.transcodeBasis).toHaveBeenNthCalledWith(1, "bc3", 32);
             expect(native.transcodeBasis).toHaveBeenNthCalledWith(2, "bc3", 36);
         });
 
-        it("returns INVALID_VALUE for flag bits libktx does not define", () => {
+        it("returns InvalidValue for flag bits libktx does not define", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
             const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
             expect(texture.transcodeBasis(KtxTranscodeFormat.BC3_RGBA, 1 as KtxTranscodeFlags))
-                .toBe(KtxErrorCode.INVALID_VALUE);
+                .toBe(KtxErrorCode.InvalidValue);
             expect(error).toHaveBeenCalledWith("Unsupported transcodeFlags bits: 0x1");
             expect(native.transcodeBasis).not.toHaveBeenCalled();
             error.mockRestore();
         });
 
-        it("returns INVALID_OPERATION when libktx reports error 10", () => {
+        it("returns InvalidOperation when libktx reports error 10", () => {
             const native = createMockKtxTexture({
                 transcodeBasis: vi.fn(() => ({value: 10})),
             });
             const texture = createTexture(native);
 
-            expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.NONE))
-                .toBe(KtxErrorCode.INVALID_OPERATION);
+            expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.None))
+                .toBe(KtxErrorCode.InvalidOperation);
         });
 
         it("maps every known libktx error code to KtxErrorCode", () => {
@@ -476,7 +508,7 @@ describe("Ktx2Texture", () => {
                 });
                 const texture = createTexture(native);
 
-                expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.NONE)).toBe(value);
+                expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.None)).toBe(value);
             }
         });
 
@@ -486,31 +518,31 @@ describe("Ktx2Texture", () => {
             });
             const texture = createTexture(native);
 
-            expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.NONE))
-                .toBe(KtxErrorCode.TRANSCODE_FAILED);
+            expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.None))
+                .toBe(KtxErrorCode.TranscodeFailed);
         });
 
-        it("returns INVALID_OPERATION for an unknown libktx error code", () => {
+        it("returns InvalidOperation for an unknown libktx error code", () => {
             const native = createMockKtxTexture({
                 transcodeBasis: vi.fn(() => ({value: 99})),
             });
             const texture = createTexture(native);
             const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.NONE))
-                .toBe(KtxErrorCode.INVALID_OPERATION);
+            expect(texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.None))
+                .toBe(KtxErrorCode.InvalidOperation);
             expect(error).toHaveBeenCalledWith("libktx returned an unknown error code: 99");
             error.mockRestore();
         });
 
-        it("returns UNSUPPORTED_FEATURE for a transcode format this wrapper does not map", () => {
+        it("returns UnsupportedFeature for a transcode format this wrapper does not map", () => {
             const texture = createTexture();
             const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
             expect(texture.transcodeBasis(
                 KtxTranscodeFormat.PVRTC1_4_RGB,
-                KtxTranscodeFlags.NONE,
-            )).toBe(KtxErrorCode.UNSUPPORTED_FEATURE);
+                KtxTranscodeFlags.None,
+            )).toBe(KtxErrorCode.UnsupportedFeature);
             expect(error).toHaveBeenCalledWith("Unsupported transcodeFormat: PVRTC1_4_RGB");
             error.mockRestore();
         });
@@ -523,7 +555,7 @@ describe("Ktx2Texture", () => {
 
             texture.compressBasis({uastc: true, threadCount: 4});
 
-            const params = native.compressBasis.mock.calls[0][0] as BasisParams;
+            const params = native.compressBasisEx.mock.calls[0][0] as BasisParams;
             expect(params.threadCount).toBe(4);
         });
 
@@ -534,7 +566,7 @@ describe("Ktx2Texture", () => {
             texture.compressBasis({uastc: true, threadCount: 1});
             texture.compressBasis({uastc: true});
 
-            for (const call of native.compressBasis.mock.calls) {
+            for (const call of native.compressBasisEx.mock.calls) {
                 expect((call[0] as BasisParams).threadCount).toBeUndefined();
             }
         });
@@ -545,33 +577,32 @@ describe("Ktx2Texture", () => {
 
             const code = texture.compressBasis({});
 
-            expect(code).toBe(KtxErrorCode.SUCCESS);
-            const params = native.compressBasis.mock.calls[0][0] as BasisParams;
+            expect(code).toBe(KtxErrorCode.Success);
+            const params = native.compressBasisEx.mock.calls[0][0] as BasisParams;
             expect(params).toBeInstanceOf(BasisParams);
             expect(params.deleted).toBe(true);
         });
 
-        it("passes uastcFlags as the UASTC level and defaults to LEVEL_DEFAULT", () => {
+        it("passes uastcFlags as the UASTC level and defaults to LevelDefault", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
 
             texture.compressBasis({uastc: true});
-            texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LEVEL_VERY_SLOW | KtxUastcFlags.FAVOR_BC7_ERROR});
+            texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LevelVerySlow | KtxUastcFlags.FavorBc7Error});
 
-            const calls = native.compressBasis.mock.calls.map(call => call[0] as BasisParams);
-            expect(calls[0].uastcFlags).toEqual({value: KtxUastcFlags.LEVEL_DEFAULT});
-            expect(calls[1].uastcFlags).toEqual({value: 20});
+            const calls = native.compressBasisEx.mock.calls.map(call => call[0] as BasisParams);
+            expect(calls[0].uastcFlags).toBe(KtxUastcFlags.LevelDefault);
+            expect(calls[1].uastcFlags).toBe(20);
         });
 
-        it("uses the libktx enum member for uastcFlags when one matches", () => {
+        it("passes uastcFlags as a plain number", () => {
             const native = createMockKtxTexture();
-            const lib = {...createMockKtxLib(), pack_uastc_flag_bits: {LEVEL_SLOWER: {value: 3}}};
-            const texture = new Ktx2Texture(lib, native, headerWithLevels(1));
+            const texture = createTexture(native, headerWithLevels(1));
 
-            texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LEVEL_SLOWER});
+            texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LevelSlower});
 
-            const params = native.compressBasis.mock.calls[0][0] as BasisParams;
-            expect(params.uastcFlags).toBe(lib.pack_uastc_flag_bits.LEVEL_SLOWER);
+            const params = native.compressBasisEx.mock.calls[0][0] as BasisParams;
+            expect(params.uastcFlags).toBe(KtxUastcFlags.LevelSlower);
         });
 
         it("passes normalMap and inputSwizzle for both codecs", () => {
@@ -581,7 +612,7 @@ describe("Ktx2Texture", () => {
             texture.compressBasis({normalMap: true, inputSwizzle: ["r", "r", "r", "g"]});
             texture.compressBasis({uastc: true, normalMap: false, inputSwizzle: ["b", "g", "r", "1"]});
 
-            const calls = native.compressBasis.mock.calls.map(call => call[0] as BasisParams);
+            const calls = native.compressBasisEx.mock.calls.map(call => call[0] as BasisParams);
             expect(calls[0].normalMap).toBe(true);
             expect(calls[0].inputSwizzle).toBe("rrrg");
             expect(calls[1].normalMap).toBe(false);
@@ -594,27 +625,27 @@ describe("Ktx2Texture", () => {
 
             texture.compressBasis({});
 
-            const params = native.compressBasis.mock.calls[0][0] as BasisParams;
+            const params = native.compressBasisEx.mock.calls[0][0] as BasisParams;
             expect(params.normalMap).toBeUndefined();
             expect(params.inputSwizzle).toBeUndefined();
         });
 
-        it("returns INVALID_VALUE for an invalid inputSwizzle before calling libktx", () => {
+        it("returns InvalidValue for an invalid inputSwizzle before calling libktx", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
             const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(texture.compressBasis({inputSwizzle: ["r", "g", "x", "a"]})).toBe(KtxErrorCode.INVALID_VALUE);
-            expect(texture.compressBasis({inputSwizzle: ["r", "g", "b"]})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.compressBasis({inputSwizzle: ["r", "g", "x", "a"]})).toBe(KtxErrorCode.InvalidValue);
+            expect(texture.compressBasis({inputSwizzle: ["r", "g", "b"]})).toBe(KtxErrorCode.InvalidValue);
             expect(error).toHaveBeenCalledWith(expect.stringMatching(/Invalid inputSwizzle/));
-            expect(native.compressBasis).not.toHaveBeenCalled();
+            expect(native.compressBasisEx).not.toHaveBeenCalled();
             error.mockRestore();
         });
 
-        it("fills UASTC params from IKtxBasisParams", () => {
+        it("fills UASTC params from KtxBasisParams", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
-            const basisParams: IKtxBasisParams = {
+            const basisParams: KtxBasisParams = {
                 verbose: true,
                 uastc: true,
                 compressionLevel: 4,
@@ -625,7 +656,7 @@ describe("Ktx2Texture", () => {
 
             texture.compressBasis(basisParams);
 
-            const params = native.compressBasis.mock.calls[0][0] as BasisParams;
+            const params = native.compressBasisEx.mock.calls[0][0] as BasisParams;
             expect(params.verbose).toBe(true);
             expect(params.uastc).toBe(true);
             // ETC1S-only settings are not passed for UASTC.
@@ -641,10 +672,9 @@ describe("Ktx2Texture", () => {
 
             texture.compressBasis({});
 
-            const params = native.compressBasis.mock.calls[0][0] as BasisParams;
+            const params = native.compressBasisEx.mock.calls[0][0] as BasisParams;
             expect(params.verbose).toBe(false);
             expect(params.uastc).toBe(false);
-            expect(params.noSSE).toBe(true);
             expect(params.qualityLevel).toBe(128);
             expect(params.compressionLevel).toBe(2);
         });
@@ -655,7 +685,7 @@ describe("Ktx2Texture", () => {
 
             texture.compressBasis({qualityLevel: 200, compressionLevel: 0});
 
-            const params = native.compressBasis.mock.calls[0][0] as BasisParams;
+            const params = native.compressBasisEx.mock.calls[0][0] as BasisParams;
             expect(params.uastc).toBe(false);
             expect(params.qualityLevel).toBe(200);
             expect(params.compressionLevel).toBe(0);
@@ -664,16 +694,16 @@ describe("Ktx2Texture", () => {
     });
 
     describe("compressAstc", () => {
-        it("uses 4x4, DEFAULT mode and MEDIUM quality when params are omitted", () => {
+        it("uses 4x4, Default mode and Medium quality when params are omitted", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
 
-            expect(texture.compressAstc()).toBe(KtxErrorCode.SUCCESS);
+            expect(texture.compressAstc()).toBe(KtxErrorCode.Success);
 
-            const params = native.compressAstc.mock.calls[0][0] as AstcParams;
-            expect(params.blockDimension).toBe(ASTC_ENUMS.pack_astc_block_dimension.D4x4);
-            expect(params.mode).toBe(ASTC_ENUMS.pack_astc_encoder_mode.DEFAULT);
-            expect(params.qualityLevel).toBe(ASTC_ENUMS.pack_astc_quality_levels.MEDIUM);
+            const params = native.compressAstcEx.mock.calls[0][0] as AstcParams;
+            expect(params.blockDimension).toBe(ASTC_ENUMS.AstcBlockDimension.D4x4);
+            expect(params.mode).toBe(ASTC_ENUMS.AstcEncoderMode.Default);
+            expect(params.qualityLevel).toBe(ASTC_ENUMS.AstcQualityLevel.Medium);
             expect(params.verbose).toBe(false);
             expect(params.threadCount).toBeUndefined();
             expect(params.normalMap).toBeUndefined();
@@ -686,18 +716,18 @@ describe("Ktx2Texture", () => {
 
             texture.compressAstc({
                 blockDimension: KtxAstcBlockDimension.D6x6,
-                mode: KtxAstcEncoderMode.LDR,
-                qualityLevel: KtxAstcQualityLevel.EXHAUSTIVE,
+                mode: KtxAstcEncoderMode.Ldr,
+                qualityLevel: KtxAstcQualityLevel.Exhaustive,
                 normalMap: true,
                 threadCount: 4,
                 inputSwizzle: ["r", "r", "r", "g"],
                 verbose: true,
             });
 
-            const params = native.compressAstc.mock.calls[0][0] as AstcParams;
-            expect(params.blockDimension).toBe(ASTC_ENUMS.pack_astc_block_dimension.D6x6);
-            expect(params.mode).toBe(ASTC_ENUMS.pack_astc_encoder_mode.LDR);
-            expect(params.qualityLevel).toBe(ASTC_ENUMS.pack_astc_quality_levels.EXHAUSTIVE);
+            const params = native.compressAstcEx.mock.calls[0][0] as AstcParams;
+            expect(params.blockDimension).toBe(ASTC_ENUMS.AstcBlockDimension.D6x6);
+            expect(params.mode).toBe(ASTC_ENUMS.AstcEncoderMode.Ldr);
+            expect(params.qualityLevel).toBe(ASTC_ENUMS.AstcQualityLevel.Exhaustive);
             expect(params.normalMap).toBe(true);
             expect(params.threadCount).toBe(4);
             expect(params.inputSwizzle).toBe("rrrg");
@@ -707,49 +737,49 @@ describe("Ktx2Texture", () => {
         it.each(Object.values(KtxAstcQualityLevel))("maps quality %s by name", (quality) => {
             const native = createMockKtxTexture();
             createTexture(native).compressAstc({qualityLevel: quality});
-            const params = native.compressAstc.mock.calls[0][0] as AstcParams;
-            expect(params.qualityLevel).toBe(ASTC_ENUMS.pack_astc_quality_levels[quality]);
+            const params = native.compressAstcEx.mock.calls[0][0] as AstcParams;
+            expect(params.qualityLevel).toBe(ASTC_ENUMS.AstcQualityLevel[quality[0] + quality.slice(1).toLowerCase()]);
         });
 
         it("leaves threadCount unset for 1", () => {
             const native = createMockKtxTexture();
             createTexture(native).compressAstc({threadCount: 1});
-            expect((native.compressAstc.mock.calls[0][0] as AstcParams).threadCount).toBeUndefined();
+            expect((native.compressAstcEx.mock.calls[0][0] as AstcParams).threadCount).toBeUndefined();
         });
 
         it("returns the mapped error and frees the libktx astcParams", () => {
-            const native = createMockKtxTexture({compressAstc: vi.fn(() => ({value: 10}))});
+            const native = createMockKtxTexture({compressAstcEx: vi.fn(() => ({value: 10}))});
             const texture = createTexture(native);
 
-            expect(texture.compressAstc()).toBe(KtxErrorCode.INVALID_OPERATION);
-            const params = native.compressAstc.mock.calls[0][0] as AstcParams;
+            expect(texture.compressAstc()).toBe(KtxErrorCode.InvalidOperation);
+            const params = native.compressAstcEx.mock.calls[0][0] as AstcParams;
             expect(params).toBeInstanceOf(AstcParams);
             expect(params.deleted).toBe(true);
         });
 
         it("frees the astcParams when libktx throws", () => {
-            const native = createMockKtxTexture({compressAstc: vi.fn(() => { throw new Error("boom"); })});
+            const native = createMockKtxTexture({compressAstcEx: vi.fn(() => { throw new Error("boom"); })});
             expect(() => createTexture(native).compressAstc()).toThrow("boom");
             expect(AstcParams.lastCreated?.deleted).toBe(true);
         });
 
-        it("returns INVALID_VALUE for invalid params before calling libktx", () => {
+        it("returns InvalidValue for invalid params before calling libktx", () => {
             const native = createMockKtxTexture();
             const texture = createTexture(native);
             const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(texture.compressAstc({inputSwizzle: ["r", "g", "x", "a"]})).toBe(KtxErrorCode.INVALID_VALUE);
-            expect(texture.compressAstc({blockDimension: 99 as KtxAstcBlockDimension})).toBe(KtxErrorCode.INVALID_VALUE);
-            expect(texture.compressAstc({mode: 7 as KtxAstcEncoderMode})).toBe(KtxErrorCode.INVALID_VALUE);
-            expect(texture.compressAstc({qualityLevel: "BEST" as KtxAstcQualityLevel})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.compressAstc({inputSwizzle: ["r", "g", "x", "a"]})).toBe(KtxErrorCode.InvalidValue);
+            expect(texture.compressAstc({blockDimension: 99 as KtxAstcBlockDimension})).toBe(KtxErrorCode.InvalidValue);
+            expect(texture.compressAstc({mode: 7 as KtxAstcEncoderMode})).toBe(KtxErrorCode.InvalidValue);
+            expect(texture.compressAstc({qualityLevel: "BEST" as KtxAstcQualityLevel})).toBe(KtxErrorCode.InvalidValue);
             expect(error).toHaveBeenCalled();
-            expect(native.compressAstc).not.toHaveBeenCalled();
+            expect(native.compressAstcEx).not.toHaveBeenCalled();
             error.mockRestore();
         });
 
         it("reflects the new ASTC data through the live getters", () => {
             const native = createMockKtxTexture({needsTranscoding: false});
-            native.compressAstc = vi.fn(() => {
+            native.compressAstcEx = vi.fn(() => {
                 native.vkFormat = VkFormat.ASTC_6X6_SRGB_BLOCK;
                 native.dataSize = 1936;
                 return {value: 0};
@@ -760,45 +790,48 @@ describe("Ktx2Texture", () => {
 
             expect(texture.vkFormat).toBe(VkFormat.ASTC_6X6_SRGB_BLOCK);
             expect(texture.dataSize).toBe(1936);
-            expect(texture.getTextureFormatInfo(texture.vkFormat).blockWidth).toBe(6);
         });
     });
 
     describe("glUpload", () => {
-        const withGl = (gl: unknown = {currentContext: {}}) => ({...createMockKtxLib(), GL: gl});
+        const gl = {} as WebGL2RenderingContext;
 
-        it("returns the WebGL texture, target and error 0 on success", () => {
+        afterEach(() => {
+            Ktx2TextureImpl.glContext = undefined;
+        });
+
+        it("returns the WebGL texture, target and error 0 from the WASM glUpload", () => {
+            Ktx2TextureImpl.glContext = gl;
             const native = createMockKtxTexture({needsTranscoding: false});
-            const texture = new Ktx2Texture(withGl(), native, headerWithLevels(1));
+            const texture = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1));
 
             expect(texture.glUpload()).toEqual({error: 0, object: GL_TEXTURE, target: 0x0DE1});
             expect(native.glUpload).toHaveBeenCalledOnce();
         });
 
-        it("returns the GL error and no object when libktx fails", () => {
-            const native = createMockKtxTexture({
-                needsTranscoding: false,
-                glUpload: vi.fn(() => ({error: 0x0500, object: null, target: 0x0DE1})),
-            });
-            const texture = new Ktx2Texture(withGl(), native, headerWithLevels(1));
+        it("returns the GL error and no object when the WASM glUpload fails", () => {
+            Ktx2TextureImpl.glContext = gl;
+            const native = createMockKtxTexture({needsTranscoding: false});
+            native.glUpload.mockReturnValue({error: 0x0500, object: null, target: 0, ktxError: {value: 12}});
+            const texture = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1));
 
             const result = texture.glUpload();
             expect(result.error).toBe(0x0500);
             expect(result.object).toBeUndefined();
+            expect(result.target).toBe(0);
         });
 
         it("throws when no WebGL context was set", () => {
             const native = createMockKtxTexture({needsTranscoding: false});
-            for (const lib of [createMockKtxLib(), withGl({currentContext: null})]) {
-                const texture = new Ktx2Texture(lib, native, headerWithLevels(1));
-                expect(() => texture.glUpload()).toThrow(/no WebGL context.*preinitializedWebGLContext/);
-            }
+            const texture = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1));
+            expect(() => texture.glUpload()).toThrow(/no WebGL context.*preinitializedWebGLContext/);
             expect(native.glUpload).not.toHaveBeenCalled();
         });
 
         it("throws while the texture still needs transcoding", () => {
+            Ktx2TextureImpl.glContext = gl;
             const native = createMockKtxTexture({needsTranscoding: true});
-            const texture = new Ktx2Texture(withGl(), native, headerWithLevels(1));
+            const texture = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1));
 
             expect(() => texture.glUpload()).toThrow(/transcodeBasis first/);
             expect(native.glUpload).not.toHaveBeenCalled();
@@ -813,74 +846,93 @@ describe("Ktx2Texture", () => {
         });
 
         afterEach(() => {
-            Ktx2Texture.gpuDevice = undefined;
+            Ktx2TextureImpl.gpuDevice = undefined;
         });
 
-        it("creates a GPUTexture on the initialized device", () => {
+        it("returns the GPUTexture, target and error 0 from the WASM wgpuUpload", () => {
             const gpu = device();
-            Ktx2Texture.gpuDevice = gpu as unknown as GPUDevice;
+            Ktx2TextureImpl.gpuDevice = gpu as unknown as GPUDevice;
             const native = createMockKtxTexture({needsTranscoding: false, baseWidth: 4, baseHeight: 4});
-            const result = new Ktx2Texture(createMockKtxLib(), native, headerWithLevels(1)).gpuUpload({textureUsage: 0x04});
+            const result = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1)).gpuUpload({textureUsage: 0x04});
 
-            expect(gpu.createTexture).toHaveBeenCalledWith(expect.objectContaining({format: "rgba8unorm", mipLevelCount: 1, usage: 0x04 | 0x02}));
-            expect(gpu.queue.writeTexture).toHaveBeenCalledOnce();
-            expect(result).toEqual({error: 0, object: gpu.createTexture.mock.results[0].value, target: "2d"});
+            expect(native.wgpuUpload).toHaveBeenCalledWith(gpu, 0x04);
+            expect(result).toEqual({error: 0, object: GPU_TEXTURE, target: "2d"});
         });
 
-        it("reports 2d-array and cube targets", () => {
+        it("passes usage 0 when no textureUsage is given", () => {
             const gpu = device();
-            Ktx2Texture.gpuDevice = gpu as unknown as GPUDevice;
-            const native = createMockKtxTexture({needsTranscoding: false, baseWidth: 4, baseHeight: 4});
+            Ktx2TextureImpl.gpuDevice = gpu as unknown as GPUDevice;
+            const native = createMockKtxTexture({needsTranscoding: false});
+            new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1)).gpuUpload();
 
-            const arrayHeader = headerWithLevels(1);
-            new DataView(arrayHeader.buffer).setUint32(32, 2, true);
-            expect(new Ktx2Texture(createMockKtxLib(), native, arrayHeader).gpuUpload().target).toBe("2d-array");
+            expect(native.wgpuUpload).toHaveBeenCalledWith(gpu, 0);
+        });
 
-            const cubeHeader = headerWithLevels(1);
-            new DataView(cubeHeader.buffer).setUint32(36, 6, true);
-            expect(new Ktx2Texture(createMockKtxLib(), native, cubeHeader).gpuUpload().target).toBe("cube");
+        it("reports the targets returned by the WASM wgpuUpload", () => {
+            Ktx2TextureImpl.gpuDevice = device() as unknown as GPUDevice;
+            for (const target of ["1d", "2d", "2d-array", "3d", "cube", "cube-array"]) {
+                const native = createMockKtxTexture({needsTranscoding: false});
+                native.wgpuUpload.mockReturnValue({error: 0, object: GPU_TEXTURE, target});
+                expect(new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1)).gpuUpload().target).toBe(target);
+            }
+        });
+
+        it("returns the KtxErrorCode and no object when the WASM wgpuUpload fails", () => {
+            Ktx2TextureImpl.gpuDevice = device() as unknown as GPUDevice;
+            const native = createMockKtxTexture({needsTranscoding: false});
+            native.wgpuUpload.mockReturnValue({error: 16, object: null, target: "2d", ktxError: {value: 16}});
+            const texture = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1));
+
+            const result = texture.gpuUpload();
+            expect(result.error).toBe(16);
+            expect(result.object).toBeUndefined();
+            expect(result.target).toBe("2d");
         });
 
         it("throws when no GPUDevice was set", () => {
-            const texture = new Ktx2Texture(createMockKtxLib(), createMockKtxTexture({needsTranscoding: false}), headerWithLevels(1));
+            const native = createMockKtxTexture({needsTranscoding: false});
+            const texture = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1));
             expect(() => texture.gpuUpload()).toThrow(/no GPUDevice.*preinitializedGPUDevice/);
+            expect(native.wgpuUpload).not.toHaveBeenCalled();
         });
 
         it("throws while the texture still needs transcoding", () => {
-            Ktx2Texture.gpuDevice = device() as unknown as GPUDevice;
-            const texture = new Ktx2Texture(createMockKtxLib(), createMockKtxTexture({needsTranscoding: true}), headerWithLevels(1));
+            Ktx2TextureImpl.gpuDevice = device() as unknown as GPUDevice;
+            const native = createMockKtxTexture({needsTranscoding: true});
+            const texture = new Ktx2TextureImpl(createMockKtxLib(), native, headerWithLevels(1));
             expect(() => texture.gpuUpload()).toThrow(/transcodeBasis first/);
+            expect(native.wgpuUpload).not.toHaveBeenCalled();
         });
     });
 
     describe("convertCompact", () => {
-        it("returns INVALID_VALUE for an unsupported compact format", () => {
+        it("returns InvalidValue for an unsupported compact format", () => {
             const native = createMockKtxTexture({needsTranscoding: false});
             const texture = createTexture(native);
             const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(texture.convertCompact({vkFormat: VkFormat.B4G4R4A4_UNORM_PACK16})).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.convertCompact({vkFormat: VkFormat.B4G4R4A4_UNORM_PACK16})).toBe(KtxErrorCode.InvalidValue);
             expect(error).toHaveBeenCalledWith(expect.stringMatching(/unsupported VkFormat/));
             error.mockRestore();
         });
 
-        it("returns INVALID_OPERATION while the texture still needs transcoding", () => {
+        it("returns InvalidOperation while the texture still needs transcoding", () => {
             const texture = createTexture(createMockKtxTexture({needsTranscoding: true}));
             const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(texture.convertCompact({vkFormat: VkFormat.R4G4B4A4_UNORM_PACK16})).toBe(KtxErrorCode.INVALID_OPERATION);
+            expect(texture.convertCompact({vkFormat: VkFormat.R4G4B4A4_UNORM_PACK16})).toBe(KtxErrorCode.InvalidOperation);
             expect(error).toHaveBeenCalledWith(expect.stringMatching(/transcodeBasis first/));
             error.mockRestore();
         });
 
-        it("returns INVALID_OPERATION when the source is not RGBA8", () => {
+        it("returns InvalidOperation when the source is not RGBA8", () => {
             const texture = createTexture(createMockKtxTexture({
                 needsTranscoding: false,
                 vkFormat: VkFormat.BC7_UNORM_BLOCK,
             }));
             const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-            expect(texture.convertCompact({vkFormat: VkFormat.R4G4B4A4_UNORM_PACK16})).toBe(KtxErrorCode.INVALID_OPERATION);
+            expect(texture.convertCompact({vkFormat: VkFormat.R4G4B4A4_UNORM_PACK16})).toBe(KtxErrorCode.InvalidOperation);
             expect(error).toHaveBeenCalledWith(expect.stringMatching(/must be RGBA8/));
             error.mockRestore();
         });
@@ -889,51 +941,8 @@ describe("Ktx2Texture", () => {
     describe("decodeAstc", () => {
         it("returns the mapped libktx error code", () => {
             const native = createMockKtxTexture();
-            expect(createTexture(native).decodeAstc()).toBe(KtxErrorCode.SUCCESS);
+            expect(createTexture(native).decodeAstc()).toBe(KtxErrorCode.Success);
             expect(native.decodeAstc).toHaveBeenCalledOnce();
-        });
-    });
-
-    describe("getTextureFormatInfo", () => {
-        const layouts: Array<[VkFormat, TextureFormatInfo]> = [
-            [VkFormat.ASTC_4X4_UNORM_BLOCK, TextureFormatInfo.astc4x4Rgba()],
-            [VkFormat.ASTC_4X4_SRGB_BLOCK, TextureFormatInfo.astc4x4Rgba()],
-            [VkFormat.ASTC_6X6_SRGB_BLOCK, TextureFormatInfo.astc6x6Rgba()],
-            [VkFormat.ASTC_12X12_UNORM_BLOCK, TextureFormatInfo.astc12x12Rgba()],
-            [VkFormat.BC7_UNORM_BLOCK, TextureFormatInfo.bc7()],
-            [VkFormat.BC7_SRGB_BLOCK, TextureFormatInfo.bc7()],
-            [VkFormat.BC3_UNORM_BLOCK, TextureFormatInfo.bc3()],
-            [VkFormat.ETC2_R8G8B8A8_UNORM_BLOCK, TextureFormatInfo.etc2Rgba()],
-            [VkFormat.R8G8B8A8_UNORM, TextureFormatInfo.rgba8()],
-            [VkFormat.R8G8B8A8_SRGB, TextureFormatInfo.rgba8()],
-        ];
-
-        it.each(layouts)("returns the block layout for VkFormat %s", (format, expected) => {
-            const info = createTexture().getTextureFormatInfo(format);
-            expect(info.blockWidth).toBe(expected.blockWidth);
-            expect(info.blockHeight).toBe(expected.blockHeight);
-            expect(info.blockDepth).toBe(expected.blockDepth);
-            expect(info.bytesPerBlock).toBe(expected.bytesPerBlock);
-        });
-
-        it("throws for a format TextureFormatInfo.fromVkFormat cannot size", () => {
-            expect(() => createTexture().getTextureFormatInfo(VkFormat.R16_UNORM))
-                .toThrow("Unrecognized texture format for R16_UNORM");
-        });
-
-        it("reads values shared with KtxTranscodeFormat as Vulkan formats", () => {
-            // VkFormat.R8_SNORM is 10, the same number as KtxTranscodeFormat.ASTC_4X4_RGBA.
-            // It must not be sized as ASTC.
-            expect(createTexture().getTextureFormatInfo(VkFormat.R8_SNORM)).toEqual(TextureFormatInfo.r8());
-        });
-
-        it("sizes the texture's current vkFormat after a transcode", () => {
-            const native = createMockKtxTexture({vkFormat: VkFormat.UNDEFINED});
-            const texture = createTexture(native);
-            expect(() => texture.getTextureFormatInfo(texture.vkFormat)).toThrow(/UNDEFINED/);
-
-            native.vkFormat = VkFormat.BC7_SRGB_BLOCK;
-            expect(texture.getTextureFormatInfo(texture.vkFormat).bytesPerBlock).toBe(16);
         });
     });
 
@@ -943,11 +952,11 @@ describe("Ktx2Texture", () => {
             const texture = createTexture(native);
             const pixels = new Uint8Array([7, 8]);
 
-            expect(texture.setImageFromMemory(1, 0, 2, pixels)).toBe(KtxErrorCode.SUCCESS);
+            expect(texture.setImageFromMemory(1, 0, 2, pixels)).toBe(KtxErrorCode.Success);
             expect(native.setImageFromMemory).toHaveBeenCalledWith(1, 0, 2, pixels);
-            expect(texture.deflateZlib(6)).toBe(KtxErrorCode.SUCCESS);
-            expect(native.deflateZLIB).toHaveBeenCalledWith(6);
-            expect(texture.deflateZstd(3)).toBe(KtxErrorCode.SUCCESS);
+            expect(texture.deflateZlib(6)).toBe(KtxErrorCode.Success);
+            expect(native.deflateZlib).toHaveBeenCalledWith(6);
+            expect(texture.deflateZstd(3)).toBe(KtxErrorCode.Success);
             expect(native.deflateZstd).toHaveBeenCalledWith(3);
             expect(texture.writeToMemory()).toEqual(new Uint8Array([9]));
         });
@@ -1046,11 +1055,11 @@ describe("Ktx2Texture", () => {
 
     describe("key-value metadata", () => {
         it("exposes the KTX2 metadata keys as static constants", () => {
-            expect(Ktx2Texture.ANIMDATA_KEY).toBe("KTXanimData");
-            expect(Ktx2Texture.ORIENTATION_KEY).toBe("KTXorientation");
-            expect(Ktx2Texture.SWIZZLE_KEY).toBe("KTXswizzle");
-            expect(Ktx2Texture.WRITER_KEY).toBe("KTXwriter");
-            expect(Ktx2Texture.WRITER_SCPARAMS_KEY).toBe("KTXwriterScParams");
+            expect(Ktx2TextureImpl.ANIMDATA_KEY).toBe("KTXanimData");
+            expect(Ktx2TextureImpl.ORIENTATION_KEY).toBe("KTXorientation");
+            expect(Ktx2TextureImpl.SWIZZLE_KEY).toBe("KTXswizzle");
+            expect(Ktx2TextureImpl.WRITER_KEY).toBe("KTXwriter");
+            expect(Ktx2TextureImpl.WRITER_SCPARAMS_KEY).toBe("KTXwriterScParams");
         });
 
         it("forwards addKVPairString, addKVPairByte, and deleteKVPair to libktx", () => {
@@ -1058,10 +1067,10 @@ describe("Ktx2Texture", () => {
             const texture = createTexture(native);
             const bytes = new Uint8Array([1, 2, 3]);
 
-            expect(texture.addKVPairString("KTXorientation", "rd")).toBe(KtxErrorCode.SUCCESS);
+            expect(texture.addKVPairString("KTXorientation", "rd")).toBe(KtxErrorCode.Success);
             expect(native.addKVPairString).toHaveBeenCalledWith("KTXorientation", "rd");
-            expect(texture.addKVPairByte("KTXanimData", bytes)).toBe(KtxErrorCode.SUCCESS);
-            expect(native.addKVPairByte).toHaveBeenCalledWith("KTXanimData", bytes);
+            expect(texture.addKVPairByte("KTXanimData", bytes)).toBe(KtxErrorCode.Success);
+            expect(native.addKVPair).toHaveBeenCalledWith("KTXanimData", bytes);
 
             texture.deleteKVPair("KTXorientation");
             expect(native.deleteKVPair).toHaveBeenCalledWith("KTXorientation");
@@ -1070,12 +1079,12 @@ describe("Ktx2Texture", () => {
         it("returns the mapped libktx error from addKVPairString and addKVPairByte", () => {
             const native = createMockKtxTexture({
                 addKVPairString: vi.fn(() => ({value: 11})),
-                addKVPairByte: vi.fn(() => 11),
+                addKVPair: vi.fn(() => 11),
             });
             const texture = createTexture(native);
 
-            expect(texture.addKVPairString("", "x")).toBe(KtxErrorCode.INVALID_VALUE);
-            expect(texture.addKVPairByte("", new Uint8Array([1]))).toBe(KtxErrorCode.INVALID_VALUE);
+            expect(texture.addKVPairString("", "x")).toBe(KtxErrorCode.InvalidValue);
+            expect(texture.addKVPairByte("", new Uint8Array([1]))).toBe(KtxErrorCode.InvalidValue);
         });
 
         it("findKeyValue decodes UTF-8 and strips the trailing NUL", () => {
@@ -1084,17 +1093,17 @@ describe("Ktx2Texture", () => {
                 unicode: new TextEncoder().encode("riš\0"),
                 noNul: new TextEncoder().encode("plain"),
             };
-            const native = createMockKtxTexture({findKeyValue: vi.fn((key: string) => values[key] ?? null)});
+            const native = createMockKtxTexture({findValue: vi.fn((key: string) => values[key] ?? null)});
             const texture = createTexture(native);
 
             expect(texture.findKeyValue("KTXorientation")).toBe("rd");
             expect(texture.findKeyValue("unicode")).toBe("riš");
             expect(texture.findKeyValue("noNul")).toBe("plain");
-            expect(native.findKeyValue).toHaveBeenCalledWith("KTXorientation");
+            expect(native.findValue).toHaveBeenCalledWith("KTXorientation");
         });
 
         it("findKeyValue returns undefined when libktx returns null", () => {
-            const native = createMockKtxTexture({findKeyValue: vi.fn(() => null)});
+            const native = createMockKtxTexture({findValue: vi.fn(() => null)});
             expect(createTexture(native).findKeyValue("missing")).toBeUndefined();
         });
     });
@@ -1140,14 +1149,15 @@ describe("Ktx2Texture", () => {
             expect(createTexture(createMockKtxTexture(), padded.subarray(8)).kvData).toEqual({KTXorientation: "rd"});
         });
 
-        it("is a load-time snapshot that addKVPair does not update", () => {
+        it("updates live on addKVPairString, addKVPairByte, and deleteKVPair", () => {
             const header = headerWithKvData(headerWithLevels(1), [["KTXorientation", "rd"]]);
             const texture = createTexture(createMockKtxTexture(), header);
 
             texture.addKVPairString("KTXwriter", "ris-ktx2-ts");
+            texture.addKVPairByte("MyApp.note", new TextEncoder().encode("hi\0"));
             texture.deleteKVPair("KTXorientation");
 
-            expect(texture.kvData).toEqual({KTXorientation: "rd"});
+            expect(texture.kvData).toEqual({KTXwriter: "ris-ktx2-ts", "MyApp.note": "hi"});
         });
 
         it("is empty for created textures and for loaded files without key/value data", () => {
@@ -1225,7 +1235,7 @@ describe("Ktx2Texture", () => {
             expect(copy.levelIndex).toEqual(levels);
             expect(copy.supercompressionGlobalData).toEqual(source.supercompressionGlobalData);
 
-            const created = createTexture(createMockKtxTexture(), {baseWidth: 4, baseHeight: 4} as IKtxTextureCreateInfo);
+            const created = createTexture(createMockKtxTexture(), {baseWidth: 4, baseHeight: 4} as KtxTextureCreateInfo);
             expect(created.dfd).toHaveLength(0);
             expect(created.levelIndex).toEqual([]);
             expect(created.supercompressionGlobalData).toHaveLength(0);
@@ -1273,7 +1283,7 @@ describe("Ktx2Texture", () => {
 
         it("findKeyValueBytes returns a copy of the raw value, NUL included", () => {
             const value = new Uint8Array([0x72, 0x64, 0]);
-            const native = createMockKtxTexture({findKeyValue: vi.fn((key: string) => key === "KTXorientation" ? value : null)});
+            const native = createMockKtxTexture({findValue: vi.fn((key: string) => key === "KTXorientation" ? value : null)});
             const texture = createTexture(native);
 
             const bytes = texture.findKeyValueBytes("KTXorientation");

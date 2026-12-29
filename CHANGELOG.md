@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0
+
+### Breaking changes
+- The WebAssembly runtime is now built from `ris-ktx2-cpp`. `ris-ktx2/ris_ktx2.wasm` replaces `ris-ktx2/libktx.wasm`.
+- `TextureFormatInfo` and `getTextureFormatInfo()` are removed.
+- TypeScript naming conventions are adopted. Interfaces drop the `I` prefix, for example `IKtx2Texture` is now `Ktx2Texture` and `IKtxAstcParams` is now `KtxAstcParams`. Enumeration members are `PascalCase`, for example `KtxErrorCode.Success`. Format and data format enumerations use the libktx names, for example `KtxTranscodeFormat.BC1_OR_3` and `KtxDFTransfer.SRGB`.
+- `gpuUpload()` returns a non-zero `error` instead of throwing for unsupported formats or block sizes, like `glUpload()`.
+
+### Added
+- An opt-in multi-threaded WebAssembly build, `ris-ktx2/ris_ktx2_mt.wasm`, loaded with `initializeAsync({ threaded: true })`. It needs cross-origin isolation (COOP/COEP headers).
+- `glUpload()` and `gpuUpload()` use the native WebAssembly uploads. `gpuUpload()` also supports the `1d`, `3d`, and `cube-array` targets.
+- `baseDepth`, `numDimensions`, and `generateMipmaps` in `KtxTextureCreateInfo`. `create()` accepts any `VkFormat`.
+- `KtxDFModel` and `KtxDFPrimaries`.
+- Texture properties `isCompressed`, `numDimensions`, `colorModel`, `primaries`, `premultipliedAlpha`, and `numComponents`, and methods `getRowPitch(level)` and `getImageSize(level)`.
+
+### Changed
+- `kvData` is updated by `addKVPairString`, `addKVPairByte`, and `deleteKVPair`.
+
 ## 0.5.0
 
 ### Breaking changes

@@ -1,5 +1,4 @@
 import {readFileSync} from "node:fs";
-import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
 import {dirname, resolve} from "node:path";
 import {beforeAll, describe, expect, it} from "vitest";
@@ -13,16 +12,22 @@ import {
     VkFormat,
 } from "../src";
 
-// Real libktx wasm, loaded in Node for tests only. The package itself never
+/** Emscripten 7.0.5 ignores Module.wasmBinary, so pass the bytes through instantiateWasm. */
+function instantiateWasmFrom(bytes: Uint8Array) {
+    return (imports: WebAssembly.Imports, successCallback: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) => {
+        WebAssembly.instantiate(bytes as BufferSource, imports).then((output) => successCallback(output.instance, output.module));
+        return {};
+    };
+}
+
+// Real ris_ktx2 wasm, loaded in Node for tests only. The package itself never
 // imports node:fs; this file is not part of dist.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 async function loadLibKtx(): Promise<any> {
-    const glue = readFileSync(resolve(root, "libktx.js"), "utf8");
-    const LIBKTX = new Function("require", "__dirname", "__filename", glue + "\nreturn LIBKTX;")(
-        createRequire(import.meta.url), root, resolve(root, "libktx.js"),
-    );
-    return LIBKTX({wasmBinary: readFileSync(resolve(root, "libktx.wasm"))});
+    // @ts-ignore plain ES module glue
+    const {default: createRisKtx2Module} = await import("../ris_ktx2.mjs");
+    return createRisKtx2Module({instantiateWasm: instantiateWasmFrom(readFileSync(resolve(root, "ris_ktx2.wasm")))});
 }
 
 function gradient(width: number, height: number): Uint8Array {
@@ -36,11 +41,11 @@ function gradient(width: number, height: number): Uint8Array {
     return pixels;
 }
 
-describe("compressAstc with the real libktx wasm", () => {
+describe("compressAstc with the real ris_ktx2 wasm", () => {
     const factory = new Ktx2Factory();
 
     beforeAll(async () => {
-        (Ktx2Factory as unknown as {_ktxLib?: unknown})._ktxLib = await loadLibKtx();
+        (Ktx2Factory as unknown as {ktxLib?: unknown}).ktxLib = await loadLibKtx();
     });
 
     const cases: Array<[KtxAstcBlockDimension, number, number, VkFormat]> = [
@@ -50,11 +55,11 @@ describe("compressAstc with the real libktx wasm", () => {
 
     it.each(cases)("encodes 64x64 RGBA8 as ASTC block dimension %s", (dimension, bw, bh, expectedFormat) => {
         const texture = factory.create({baseWidth: 64, baseHeight: 64});
-        expect(texture.setImageFromMemory(0, 0, 0, gradient(64, 64))).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.setImageFromMemory(0, 0, 0, gradient(64, 64))).toBe(KtxErrorCode.Success);
 
-        const code = texture.compressAstc({blockDimension: dimension, qualityLevel: KtxAstcQualityLevel.FASTEST});
+        const code = texture.compressAstc({blockDimension: dimension, qualityLevel: KtxAstcQualityLevel.Fastest});
 
-        expect(code).toBe(KtxErrorCode.SUCCESS);
+        expect(code).toBe(KtxErrorCode.Success);
         expect(texture.vkFormat).toBe(expectedFormat);
         expect(texture.baseWidth).toBe(64);
         expect(texture.baseHeight).toBe(64);
@@ -62,8 +67,6 @@ describe("compressAstc with the real libktx wasm", () => {
         expect(texture.typeSize).toBe(1);
         expect(texture.needsTranscoding).toBe(false);
         expect(texture.dataSize).toBe(Math.ceil(64 / bw) * Math.ceil(64 / bh) * 16);
-        const info = texture.getTextureFormatInfo(texture.vkFormat);
-        expect([info.blockWidth, info.blockHeight, info.bytesPerBlock]).toEqual([bw, bh, 16]);
 
         const bytes = (texture.writeToMemory() as Uint8Array).slice();
         texture.delete();
@@ -81,36 +84,36 @@ describe("compressAstc with the real libktx wasm", () => {
     it("encodes with the defaults", () => {
         const texture = factory.create({baseWidth: 16, baseHeight: 16, vkFormat: VkFormat.R8G8B8A8_UNORM});
         texture.setImageFromMemory(0, 0, 0, gradient(16, 16));
-        expect(texture.compressAstc()).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.compressAstc()).toBe(KtxErrorCode.Success);
         expect(texture.vkFormat).toBe(VkFormat.ASTC_4X4_UNORM_BLOCK);
         texture.delete();
     });
 
-    it("returns INVALID_OPERATION when the texture is already ASTC", () => {
+    it("returns InvalidOperation when the texture is already ASTC", () => {
         const texture = factory.create({baseWidth: 16, baseHeight: 16});
         texture.setImageFromMemory(0, 0, 0, gradient(16, 16));
-        texture.compressAstc({qualityLevel: KtxAstcQualityLevel.FASTEST});
-        expect(texture.compressAstc()).toBe(KtxErrorCode.INVALID_OPERATION);
+        texture.compressAstc({qualityLevel: KtxAstcQualityLevel.Fastest});
+        expect(texture.compressAstc()).toBe(KtxErrorCode.InvalidOperation);
         texture.delete();
     });
 
     it("decodeAstc turns ASTC back into RGBA8", () => {
         const texture = factory.create({baseWidth: 16, baseHeight: 16});
         texture.setImageFromMemory(0, 0, 0, gradient(16, 16));
-        texture.compressAstc({qualityLevel: KtxAstcQualityLevel.FASTEST});
+        texture.compressAstc({qualityLevel: KtxAstcQualityLevel.Fastest});
         const code = texture.decodeAstc();
-        expect(code).toBe(KtxErrorCode.SUCCESS);
+        expect(code).toBe(KtxErrorCode.Success);
         expect([VkFormat.R8G8B8A8_SRGB, VkFormat.R8G8B8A8_UNORM]).toContain(texture.vkFormat);
         expect(texture.dataSize).toBe(16 * 16 * 4);
         texture.delete();
     });
 });
 
-describe("supercompressionScheme with the real libktx wasm", () => {
+describe("supercompressionScheme with the real ris_ktx2 wasm", () => {
     const factory = new Ktx2Factory();
 
     beforeAll(async () => {
-        (Ktx2Factory as unknown as {_ktxLib?: unknown})._ktxLib = await loadLibKtx();
+        (Ktx2Factory as unknown as {ktxLib?: unknown}).ktxLib = await loadLibKtx();
     });
 
     function filled() {
@@ -120,19 +123,19 @@ describe("supercompressionScheme with the real libktx wasm", () => {
     }
 
     it("is NONE for a new texture", () => {
-        expect(filled().supercompressionScheme).toBe(KtxSupercompressionScheme.NONE);
+        expect(filled().supercompressionScheme).toBe(KtxSupercompressionScheme.None);
     });
 
     it("tracks deflate and basis compression and survives a write/read round trip", () => {
         const cases: Array<[(t: ReturnType<typeof filled>) => KtxErrorCode, KtxSupercompressionScheme]> = [
-            [t => t.deflateZstd(5), KtxSupercompressionScheme.ZSTD],
-            [t => t.deflateZlib(5), KtxSupercompressionScheme.ZLIB],
-            [t => t.compressBasis({}), KtxSupercompressionScheme.BASIS_LZ],
-            [t => t.compressBasis({uastc: true}), KtxSupercompressionScheme.NONE],
+            [t => t.deflateZstd(5), KtxSupercompressionScheme.Zstd],
+            [t => t.deflateZlib(5), KtxSupercompressionScheme.Zlib],
+            [t => t.compressBasis({}), KtxSupercompressionScheme.BasisLz],
+            [t => t.compressBasis({uastc: true}), KtxSupercompressionScheme.None],
         ];
         for (const [run, expected] of cases) {
             const texture = filled();
-            expect(run(texture)).toBe(KtxErrorCode.SUCCESS);
+            expect(run(texture)).toBe(KtxErrorCode.Success);
             expect(texture.supercompressionScheme).toBe(expected);
             expect(texture.createCopy().supercompressionScheme).toBe(expected);
             const bytes = texture.writeToMemory();
@@ -141,11 +144,11 @@ describe("supercompressionScheme with the real libktx wasm", () => {
     });
 });
 
-describe("oetf with the real libktx wasm", () => {
+describe("oetf with the real ris_ktx2 wasm", () => {
     const factory = new Ktx2Factory();
 
     beforeAll(async () => {
-        (Ktx2Factory as unknown as {_ktxLib?: unknown})._ktxLib = await loadLibKtx();
+        (Ktx2Factory as unknown as {ktxLib?: unknown}).ktxLib = await loadLibKtx();
     });
 
     it.each([

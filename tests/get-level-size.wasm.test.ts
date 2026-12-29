@@ -1,5 +1,4 @@
 import {readFileSync} from "node:fs";
-import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
 import {dirname, resolve} from "node:path";
 import {beforeAll, describe, expect, it} from "vitest";
@@ -9,21 +8,26 @@ import {
     KtxTranscodeFlags,
     KtxTranscodeFormat,
     KtxUastcFlags,
-    TextureFormatInfo,
     VkFormat,
-    type IKtx2Texture,
+    type Ktx2Texture,
 } from "../src";
 
-// Real libktx wasm, loaded in Node for tests only. The package itself never
+/** Emscripten 7.0.5 ignores Module.wasmBinary, so pass the bytes through instantiateWasm. */
+function instantiateWasmFrom(bytes: Uint8Array) {
+    return (imports: WebAssembly.Imports, successCallback: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) => {
+        WebAssembly.instantiate(bytes as BufferSource, imports).then((output) => successCallback(output.instance, output.module));
+        return {};
+    };
+}
+
+// Real ris_ktx2 wasm, loaded in Node for tests only. The package itself never
 // imports node:fs; this file is not part of dist.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 async function loadLibKtx(): Promise<any> {
-    const glue = readFileSync(resolve(root, "libktx.js"), "utf8");
-    const LIBKTX = new Function("require", "__dirname", "__filename", glue + "\nreturn LIBKTX;")(
-        createRequire(import.meta.url), root, resolve(root, "libktx.js"),
-    );
-    return LIBKTX({wasmBinary: readFileSync(resolve(root, "libktx.wasm"))});
+    // @ts-ignore plain ES module glue
+    const {default: createRisKtx2Module} = await import("../ris_ktx2.mjs");
+    return createRisKtx2Module({instantiateWasm: instantiateWasmFrom(readFileSync(resolve(root, "ris_ktx2.wasm")))});
 }
 
 function gradient(width: number, height: number): Uint8Array {
@@ -37,7 +41,7 @@ function gradient(width: number, height: number): Uint8Array {
     return pixels;
 }
 
-function levelImageSum(texture: IKtx2Texture, level: number, layers: number, faces: number): number {
+function levelImageSum(texture: Ktx2Texture, level: number, layers: number, faces: number): number {
     let sum = 0;
     for (let layer = 0; layer < layers; layer++) {
         for (let face = 0; face < faces; face++) {
@@ -47,22 +51,22 @@ function levelImageSum(texture: IKtx2Texture, level: number, layers: number, fac
     return sum;
 }
 
-function writeAndReload(factory: Ktx2Factory, texture: IKtx2Texture): IKtx2Texture {
+function writeAndReload(factory: Ktx2Factory, texture: Ktx2Texture): Ktx2Texture {
     const bytes = (texture.writeToMemory() as Uint8Array).slice();
     texture.delete();
     return factory.createFromBuffer(bytes);
 }
 
-describe("getLevelSize with the real libktx wasm", () => {
+describe("getLevelSize with the real ris_ktx2 wasm", () => {
     const factory = new Ktx2Factory();
 
     beforeAll(async () => {
-        (Ktx2Factory as unknown as {_ktxLib?: unknown})._ktxLib = await loadLibKtx();
+        (Ktx2Factory as unknown as {ktxLib?: unknown}).ktxLib = await loadLibKtx();
     });
 
     it("is width * height * 4 after a created RGBA8 texture is written and loaded", () => {
         const texture = factory.create({baseWidth: 16, baseHeight: 8, vkFormat: VkFormat.R8G8B8A8_UNORM});
-        expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 8))).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 8))).toBe(KtxErrorCode.Success);
         const loaded = writeAndReload(factory, texture);
         expect(loaded.getLevelSize(0)).toBe(16 * 8 * 4);
         expect(levelImageSum(loaded, 0, 1, 1)).toBe(16 * 8 * 4);
@@ -78,7 +82,7 @@ describe("getLevelSize with the real libktx wasm", () => {
             isCubemap: true,
         });
         for (let face = 0; face < 6; face++) {
-            expect(texture.setImageFromMemory(0, 0, face, gradient(8, 8))).toBe(KtxErrorCode.SUCCESS);
+            expect(texture.setImageFromMemory(0, 0, face, gradient(8, 8))).toBe(KtxErrorCode.Success);
         }
         const loaded = writeAndReload(factory, texture);
         expect(loaded.getLevelSize(0)).toBe(8 * 8 * 4 * 6);
@@ -93,8 +97,8 @@ describe("getLevelSize with the real libktx wasm", () => {
             vkFormat: VkFormat.R8G8B8A8_UNORM,
             numLevels: 2,
         });
-        expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 16))).toBe(KtxErrorCode.SUCCESS);
-        expect(texture.setImageFromMemory(1, 0, 0, gradient(8, 8))).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 16))).toBe(KtxErrorCode.Success);
+        expect(texture.setImageFromMemory(1, 0, 0, gradient(8, 8))).toBe(KtxErrorCode.Success);
         const loaded = writeAndReload(factory, texture);
         expect(loaded.getLevelSize(0)).toBe(16 * 16 * 4);
         expect(loaded.getLevelSize(1)).toBe(8 * 8 * 4);
@@ -112,7 +116,7 @@ describe("getLevelSize with the real libktx wasm", () => {
             isArray: true,
         });
         for (let layer = 0; layer < 3; layer++) {
-            expect(texture.setImageFromMemory(0, layer, 0, gradient(16, 8))).toBe(KtxErrorCode.SUCCESS);
+            expect(texture.setImageFromMemory(0, layer, 0, gradient(16, 8))).toBe(KtxErrorCode.Success);
         }
         const expected = 16 * 8 * 4 * 3;
         const loaded = writeAndReload(factory, texture);
@@ -137,27 +141,26 @@ describe("getLevelSize with the real libktx wasm", () => {
         ];
         for (const [target, expected] of cases) {
             const texture = factory.create({baseWidth: 16, baseHeight: 16, vkFormat: VkFormat.R8G8B8A8_UNORM});
-            expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 16))).toBe(KtxErrorCode.SUCCESS);
-            expect(texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LEVEL_FASTEST})).toBe(KtxErrorCode.SUCCESS);
+            expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 16))).toBe(KtxErrorCode.Success);
+            expect(texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LevelFastest})).toBe(KtxErrorCode.Success);
             const loaded = writeAndReload(factory, texture);
-            expect(loaded.transcodeBasis(target, KtxTranscodeFlags.NONE)).toBe(KtxErrorCode.SUCCESS);
+            expect(loaded.transcodeBasis(target, KtxTranscodeFlags.None)).toBe(KtxErrorCode.Success);
             expect(expected).toContain(loaded.vkFormat);
-            const info = TextureFormatInfo.fromVkFormat(loaded.vkFormat);
-            expect(loaded.getImage(0, 0, 0).byteLength).toBe(info.getDataSize(16, 16));
+            expect(loaded.getImage(0, 0, 0).byteLength).toBe(loaded.getImageSize(0));
             loaded.delete();
         }
     });
 
     it("keeps the load-time index size after Basis transcode, which is not the in-memory getImage size", () => {
         const texture = factory.create({baseWidth: 16, baseHeight: 16, vkFormat: VkFormat.R8G8B8A8_UNORM});
-        expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 16))).toBe(KtxErrorCode.SUCCESS);
-        expect(texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LEVEL_FASTEST})).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.setImageFromMemory(0, 0, 0, gradient(16, 16))).toBe(KtxErrorCode.Success);
+        expect(texture.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LevelFastest})).toBe(KtxErrorCode.Success);
 
         const loaded = writeAndReload(factory, texture);
         const indexSize = loaded.getLevelSize(0);
         expect(indexSize).toBe(loaded.dataSize);
 
-        expect(loaded.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.NONE)).toBe(KtxErrorCode.SUCCESS);
+        expect(loaded.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.None)).toBe(KtxErrorCode.Success);
         const imageSize = loaded.getImage(0, 0, 0).byteLength;
         expect(imageSize).toBe(16 * 16 * 4);
         // getLevelSize is the KTX2 level index at load time. libktx

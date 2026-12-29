@@ -19,13 +19,13 @@ if (!navigator.gpu) {
 
 // Most texture methods return a KtxErrorCode instead of throwing.
 function check(code: KtxErrorCode, what: string): void {
-    if (code !== KtxErrorCode.SUCCESS) throw new Error(`${what} failed: ${KtxErrorCode[code]}`);
+    if (code !== KtxErrorCode.Success) throw new Error(`${what} failed: ${KtxErrorCode[code]}`);
 }
 
 const faces = await loadCubeFaces();
 const device = await requestDevice();
 
-// Load libktx (WASM) once. gpuUpload creates textures on the device passed here.
+// Load ris_ktx2 (WASM) once. gpuUpload creates textures on the device passed here.
 const factory = new Ktx2Factory();
 await factory.initializeAsync({preinitializedGPUDevice: device});
 
@@ -38,18 +38,18 @@ const encoded = factory.create({
     vkFormat: VkFormat.R8G8B8A8_UNORM,
 });
 faces.faces.forEach((pixels, face) => check(encoded.setImageFromMemory(0, 0, face, pixels), "setImageFromMemory"));
-check(encoded.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LEVEL_FASTEST}), "compressBasis");
+check(encoded.compressBasis({uastc: true, uastcFlags: KtxUastcFlags.LevelFastest}), "compressBasis");
 const view = encoded.writeToMemory();
 // The view points into WASM memory, so copy it before delete() frees it.
 const ktx2Bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice();
 encoded.delete();
 
 const target = device.features.has("texture-compression-bc") ? {name: "BC7", format: KtxTranscodeFormat.BC7_RGBA}
-    : device.features.has("texture-compression-astc") ? {name: "ASTC 4x4", format: KtxTranscodeFormat.ASTC_4X4_RGBA}
+    : device.features.has("texture-compression-astc") ? {name: "ASTC 4x4", format: KtxTranscodeFormat.ASTC_4x4_RGBA}
     : device.features.has("texture-compression-etc2") ? {name: "ETC2", format: KtxTranscodeFormat.ETC2_RGBA}
     : {name: "RGBA32", format: KtxTranscodeFormat.RGBA32};
 const loaded = factory.createFromBuffer(ktx2Bytes);
-check(loaded.transcodeBasis(target.format, KtxTranscodeFlags.NONE), "transcodeBasis");
+check(loaded.transcodeBasis(target.format, KtxTranscodeFlags.None), "transcodeBasis");
 const uploaded = loaded.gpuUpload();
 if (uploaded.error || !uploaded.object) throw new Error(`gpuUpload failed: ${uploaded.error}`);
 const texture = uploaded.object;

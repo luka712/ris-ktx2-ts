@@ -17,7 +17,7 @@ export default defineConfig({
         },
     },
     server: {
-        // libktx.js and libktx.wasm live at the repo root, outside this folder.
+        // ris_ktx2.mjs and ris_ktx2.wasm live at the repo root, outside this folder.
         fs: {allow: [repoRoot]},
     },
     build: {
