@@ -27,7 +27,7 @@ cube.delete();
 const texture = await factory.loadAsync("/textures/cubemap.ktx2");
 if (texture.isCubemap) {
     if (texture.needsTranscoding) {
-        texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.NONE);
+        texture.transcodeBasis(KtxTranscodeFormat.RGBA32, KtxTranscodeFlags.None);
     }
     for (let face = 0; face < texture.numFaces; face++) {
         const pixels = texture.getImage(0, 0, face).slice();
@@ -39,6 +39,6 @@ texture.delete();
 ## Upload
 
 - WebGL: `glUpload()` creates a `TEXTURE_CUBE_MAP` texture.
-- WebGPU: `gpuUpload()` creates a cube texture. Cubemap arrays are not supported.
+- WebGPU: `gpuUpload()` creates a cube texture, or a cube array texture (`"cube-array"`) for a cubemap array.
 
 The skybox examples in `examples/webgl-skybox` and `examples/webgpu-skybox` show the full flow.

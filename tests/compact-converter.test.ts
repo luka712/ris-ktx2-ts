@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {CompactConverter} from "../src/CompactConverter";
+import {CompactConverter} from "../src/compact-converter";
 import {VkFormat} from "../src";
 
 describe("CompactConverter", () => {

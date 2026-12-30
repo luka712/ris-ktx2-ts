@@ -1,20 +1,25 @@
 import {readFileSync} from "node:fs";
-import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
 import {dirname, resolve} from "node:path";
 import {beforeAll, describe, expect, it} from "vitest";
 import {Ktx2Factory, KtxErrorCode, VkFormat} from "../src";
 
-// Real libktx wasm, loaded in Node for tests only. The package itself never
+/** Emscripten 7.0.5 ignores Module.wasmBinary, so pass the bytes through instantiateWasm. */
+function instantiateWasmFrom(bytes: Uint8Array) {
+    return (imports: WebAssembly.Imports, successCallback: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) => {
+        WebAssembly.instantiate(bytes as BufferSource, imports).then((output) => successCallback(output.instance, output.module));
+        return {};
+    };
+}
+
+// Real ris_ktx2 wasm, loaded in Node for tests only. The package itself never
 // imports node:fs; this file is not part of dist.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 async function loadLibKtx(): Promise<any> {
-    const glue = readFileSync(resolve(root, "libktx.js"), "utf8");
-    const LIBKTX = new Function("require", "__dirname", "__filename", glue + "\nreturn LIBKTX;")(
-        createRequire(import.meta.url), root, resolve(root, "libktx.js"),
-    );
-    return LIBKTX({wasmBinary: readFileSync(resolve(root, "libktx.wasm"))});
+    // @ts-ignore plain ES module glue
+    const {default: createRisKtx2Module} = await import("../ris_ktx2.mjs");
+    return createRisKtx2Module({instantiateWasm: instantiateWasmFrom(readFileSync(resolve(root, "ris_ktx2.wasm")))});
 }
 
 function gradient(width: number, height: number): Uint8Array {
@@ -28,24 +33,24 @@ function gradient(width: number, height: number): Uint8Array {
     return pixels;
 }
 
-describe("key-value metadata with the real libktx wasm", () => {
+describe("key-value metadata with the real ris_ktx2 wasm", () => {
     const factory = new Ktx2Factory();
 
     beforeAll(async () => {
-        (Ktx2Factory as unknown as {_ktxLib?: unknown})._ktxLib = await loadLibKtx();
+        (Ktx2Factory as unknown as {ktxLib?: unknown}).ktxLib = await loadLibKtx();
     });
 
     it("adds, finds, deletes, and round-trips string and byte pairs", () => {
         const texture = factory.create({baseWidth: 8, baseHeight: 8, vkFormat: VkFormat.R8G8B8A8_UNORM});
-        expect(texture.setImageFromMemory(0, 0, 0, gradient(8, 8))).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.setImageFromMemory(0, 0, 0, gradient(8, 8))).toBe(KtxErrorCode.Success);
 
         // Use a custom key for the string value: libktx writes KTXwriter itself
         // when saving, so a deleted KTXwriter would reappear after writeToMemory.
-        expect(texture.addKVPairString("MyApp.author", "ris-ktx2-ts")).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.addKVPairString("MyApp.author", "ris-ktx2-ts")).toBe(KtxErrorCode.Success);
         expect(texture.findKeyValue("MyApp.author")).toBe("ris-ktx2-ts");
 
         const bytes = new Uint8Array([1, 2, 3, 4]);
-        expect(texture.addKVPairByte("MyApp.customData", bytes)).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.addKVPairByte("MyApp.customData", bytes)).toBe(KtxErrorCode.Success);
         expect(texture.findKeyValue("MyApp.customData")).toBeDefined();
 
         texture.deleteKVPair("MyApp.author");
@@ -61,21 +66,30 @@ describe("key-value metadata with the real libktx wasm", () => {
         loaded.delete();
     });
 
-    it("returns INVALID_VALUE when the key is empty", () => {
+    it("returns InvalidValue when the key is empty", () => {
         const texture = factory.create({baseWidth: 8, baseHeight: 8, vkFormat: VkFormat.R8G8B8A8_UNORM});
-        expect(texture.addKVPairString("", "x")).toBe(KtxErrorCode.INVALID_VALUE);
+        expect(texture.addKVPairString("", "x")).toBe(KtxErrorCode.InvalidValue);
         texture.delete();
     });
 
     it("round-trips KTXwriter and KTXorientation through kvData", () => {
         const texture = factory.create({baseWidth: 8, baseHeight: 8, vkFormat: VkFormat.R8G8B8A8_UNORM});
-        expect(texture.setImageFromMemory(0, 0, 0, gradient(8, 8))).toBe(KtxErrorCode.SUCCESS);
+        expect(texture.setImageFromMemory(0, 0, 0, gradient(8, 8))).toBe(KtxErrorCode.Success);
         expect(texture.kvData).toEqual({});
 
-        expect(texture.addKVPairString("KTXwriter", "ris-ktx2-ts")).toBe(KtxErrorCode.SUCCESS);
-        expect(texture.addKVPairString("KTXorientation", "rd")).toBe(KtxErrorCode.SUCCESS);
-        // kvData is a load-time snapshot; addKVPair does not update it.
-        expect(texture.kvData).toEqual({});
+        expect(texture.addKVPairString("KTXwriter", "ris-ktx2-ts")).toBe(KtxErrorCode.Success);
+        expect(texture.addKVPairString("KTXorientation", "rd")).toBe(KtxErrorCode.Success);
+        // kvData updates live as keys are added and deleted.
+        expect(texture.kvData).toEqual({
+            KTXwriter: "ris-ktx2-ts",
+            KTXorientation: "rd",
+        });
+
+        expect(texture.addKVPairByte("MyApp.bin", new TextEncoder().encode("hello\0"))).toBe(KtxErrorCode.Success);
+        expect(texture.kvData["MyApp.bin"]).toBe("hello");
+
+        texture.deleteKVPair("MyApp.bin");
+        expect(texture.kvData["MyApp.bin"]).toBeUndefined();
 
         const bytes = (texture.writeToMemory() as Uint8Array).slice();
         texture.delete();

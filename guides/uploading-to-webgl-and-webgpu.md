@@ -12,7 +12,7 @@ await factory.initializeAsync({ preinitializedWebGLContext: gl });
 
 const texture = await factory.loadAsync("/textures/example.ktx2");
 if (texture.needsTranscoding) {
-    texture.transcodeBasis(KtxTranscodeFormat.BC7_RGBA, KtxTranscodeFlags.NONE);
+    texture.transcodeBasis(KtxTranscodeFormat.BC7_RGBA, KtxTranscodeFlags.None);
 }
 
 const result = texture.glUpload();
@@ -36,17 +36,17 @@ await factory.initializeAsync({ preinitializedGPUDevice: device });
 
 const texture = await factory.loadAsync("/textures/example.ktx2");
 if (texture.needsTranscoding) {
-    texture.transcodeBasis(KtxTranscodeFormat.BC7_RGBA, KtxTranscodeFlags.NONE);
+    texture.transcodeBasis(KtxTranscodeFormat.BC7_RGBA, KtxTranscodeFlags.None);
 }
 
 const result = texture.gpuUpload();
 if (result.error !== 0) throw new Error(`gpuUpload failed: ${result.error}`);
 
-// result.target is "2d", "2d-array", or "cube".
+// result.target is "1d", "2d", "2d-array", "3d", "cube", or "cube-array".
 const gpuTexture = result.object!;
 texture.delete();
 ```
 
-It uploads every mip level of 2D textures, 2D arrays, and cubemaps. Cubemap arrays are not supported.
+It uploads every mip level of 1D, 2D, 2D array, 3D, cubemap, and cubemap array textures.
 
 To set the texture usage, pass `{ textureUsage }`. The default is `TEXTURE_BINDING | COPY_DST`.

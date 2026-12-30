@@ -19,7 +19,7 @@ export default defineConfig({
         },
     },
     server: {
-        // libktx.js, libktx.wasm, and the shared face images live outside this folder.
+        // ris_ktx2.mjs, ris_ktx2.wasm, and the shared face images live outside this folder.
         fs: {allow: [repoRoot]},
     },
     build: {
