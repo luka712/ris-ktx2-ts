@@ -2,6 +2,7 @@
 # main: publish <package.json version> on "latest" when that version is not already
 # on npm, then create git tag v<version> and a GitHub release.
 # Neither job commits the version change back to the repository.
+# Publishing uses npm trusted publishing (GitHub OIDC), so no npm token is stored.
 
 name: Publish
 
@@ -25,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
           cache: npm
 
@@ -39,8 +40,6 @@ jobs:
         run: npm test
 
       - name: Publish prerelease to next
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
@@ -77,7 +76,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
           cache: npm
 
@@ -92,7 +91,6 @@ jobs:
 
       - name: Publish release to latest
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
