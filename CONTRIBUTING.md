@@ -82,13 +82,13 @@ For `development` prereleases, the workflow changes `package.json` only on the r
 
 The workflows do not create branches or change settings. The repository owner configures:
 
-1. Actions secret `NPM_TOKEN`: an npm Automation token, or a granular access token with publish access to `ris-ktx2`. Add it under Settings, Secrets and variables, Actions. Do not commit the token. Classic tokens that prompt for 2FA cannot publish from Actions.
+1. npm trusted publishing for `ris-ktx2`: on npmjs.com, package Settings, Trusted Publisher, GitHub Actions, with user `luka712`, repository `ris-ktx2-ts`, workflow `publish.yml`, and direct `npm publish` allowed. No npm token is stored in the repository.
 2. A public repository. npm provenance is only issued for public repositories.
 3. Settings, Actions, General, Workflow permissions: read and write. The `main` publish job needs `contents: write` to create the git tag and GitHub release. Both publish jobs request `id-token: write` for provenance.
 4. Default branch `main`, with `.github/workflows/publish.yml` on it before a provenance publish. npm checks that the publishing workflow exists on the default branch.
 5. Branch `development`, created in the repository (not from a pull request workflow) after the publish workflow is on `main`.
 6. Settings, Pages, Build and deployment, Source: GitHub Actions.
 
-Trusted publishing (npm OIDC without a token) is not required. Authentication uses `NPM_TOKEN`. Provenance comes from the separate `--provenance` flag.
+Publishing authenticates with npm trusted publishing (GitHub OIDC), which needs npm 11.5.1 or later, so the publish jobs use Node.js 24.
 
 If `main` publishes the package and then fails before the GitHub release, a re-run skips the publish because the version is already on npm. Create the tag `v<version>` and the GitHub release for that commit by hand.
